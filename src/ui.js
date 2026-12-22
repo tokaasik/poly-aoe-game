@@ -1,15 +1,25 @@
 import { ages, getTechnologies, getTechStatus, canAdvanceAge, getUniqueTechs } from './techTree.js';
 import { terrainName, costs } from './gameState.js';
 import { getTribe, tribes } from './tribes.js';
+import { createAudio } from './audio.js';
 
 const resourceMeta = [
-  ['food', '✦', 'Food'],
-  ['wood', '♧', 'Wood'],
-  ['gold', '◆', 'Gold'],
-  ['stone', '⬡', 'Stone']
+  ['food', '<path d="M12 21V9m0 4C7 13 5 9 5 5c4 0 7 2 7 7Zm0 2c0-5 3-8 7-8 0 4-1 8-7 8Z"/>', 'Food'],
+  ['wood', '<path d="M5 5h14v5H5zM5 14h14v5H5zM8 5v5m8-5v5M8 14v5m8-5v5"/>', 'Wood'],
+  ['gold', '<circle cx="12" cy="12" r="8"/><path d="M14.8 9.2c-.7-.7-1.7-1-2.8-1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4 0 1.1-1 1.9-2.6 1.9-1.2 0-2.3-.4-3.1-1.2M12 6.5v11"/>', 'Gold'],
+  ['stone', '<path d="m4 8 4-3h8l4 3-4 3H8L4 8Zm0 7 4-3h8l4 3-4 4H8l-4-4Z"/>', 'Stone']
 ];
 
 const actionIcons = { farm: '♧', lumber: '⚒', mine: '◆', watchtower: '♜', villager: '♙', warrior: '⚔', archer: '➶', crossbowman: '⌁', knight: '♞', trebuchet: '◈', unique: '✦', advance: '↗', move: '⇢', attack: '⚔' };
+const resourceIcon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const uiIcon = (name) => {
+  const paths = {
+    swords: '<path d="m5 4 14 14M7 3l3 3-4 4-3-3Zm10 10 4 4-4 4-4-4Z"/><path d="m19 4-8 8"/>',
+    peace: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18m0-9-6.4-6.4M12 12l6.4 6.4"/>',
+    age: '<path d="M4 19h16M6 16l6-11 6 11M9 12h6"/>'
+  };
+  return `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+};
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -30,13 +40,14 @@ export function createUI(state, world) {
   const diplomacyModal = document.querySelector('#diplomacy-modal');
   const peaceModal = document.querySelector('#peace-modal');
   const rotateWarning = document.querySelector('#rotate-warning');
+  const audio = createAudio(document.querySelector('#sound-button'));
   let toastTimer;
 
   function renderEconomy() {
     economy.innerHTML = resourceMeta.map(([key, icon, label]) => `
       <div class="resource resource-${key}" title="${label}">
-        <span class="resource-icon">${icon}</span><span class="resource-value">${state.resources[key]}</span><span class="resource-name">${label}</span>
-      </div>`).join('') + `<div class="population"><span class="population-icon">♟</span><span>${state.population.current}<i>/</i>${state.population.max}</span><small>POP</small></div>`;
+        <span class="resource-icon">${resourceIcon(icon)}</span><span class="resource-value">${state.resources[key]}</span><span class="resource-name">${label}</span>
+      </div>`).join('') + `<div class="population"><span class="population-icon">${resourceIcon('<circle cx="12" cy="8" r="3"/><path d="M6 20c0-3.2 2.2-5 6-5s6 1.8 6 5"/>')}</span><span>${state.population.current}<i>/</i>${state.population.max}</span><small>POP</small></div>`;
   }
 
   function renderActionBar() {
@@ -62,6 +73,7 @@ export function createUI(state, world) {
       </div>`;
     actionBar.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => {
       state.performAction(button.dataset.action);
+      audio.play(button.dataset.action === 'advance' ? 'age' : button.dataset.action === 'attack' ? 'attack' : 'resource');
       showToast(state.status);
     }));
   }
@@ -100,7 +112,7 @@ export function createUI(state, world) {
           ${ages.map((age, index) => `<div class="age-column" style="left:${index * columnWidth}px"><span class="age-kicker">AGE 0${index + 1}</span><strong>${age}</strong><small>${index === state.ageIndex ? 'CURRENT AGE' : index < state.ageIndex ? 'UNLOCKED' : 'ADVANCE YOUR AGE'}</small></div>`).join('')}
           ${techCards}
         </div></div>
-        <footer class="modal-footer"><span><b>${state.researched.size}</b> / ${technologies.length} technologies discovered</span><button class="turn-button compact" type="button" data-advance-age ${canAdvanceAge(state) ? '' : 'disabled'}>Advance to ${ages[Math.min(state.ageIndex + 1, 3)]} <span>↗</span></button></footer>
+        <footer class="modal-footer"><span><b>${state.researched.size}</b> / ${technologies.length} technologies discovered</span><button class="turn-button compact" type="button" data-advance-age ${canAdvanceAge(state) ? '' : 'disabled'}>Advance to ${ages[Math.min(state.ageIndex + 1, 3)]} ${uiIcon('age')}</button></footer>
       </section>`;
     modal.querySelector('.tech-viewport').scrollLeft = scroll;
     modal.querySelectorAll('[data-close-modal]').forEach((button) => button.addEventListener('click', closeTechTree));
@@ -128,7 +140,7 @@ export function createUI(state, world) {
     const fog = document.querySelector('#fog-mode')?.checked ?? state.fogEnabled;
     setupModal.innerHTML = `<div class="modal-backdrop"></div>
       <section class="setup-dialog" role="dialog" aria-modal="true" aria-labelledby="setup-title">
-        <header class="modal-header"><div><span class="eyebrow">A NEW REALM AWAITS</span><h2 id="setup-title">New Game</h2><p>Choose your civilization, map, visibility, and rivals.</p></div></header>
+        <header class="modal-header setup-hero"><div><span class="eyebrow">A NEW REALM AWAITS</span><h2 id="setup-title">Your story starts here</h2><p>Choose a people to lead, then shape a bright new kingdom together.</p></div><span class="setup-sun" aria-hidden="true">✦</span></header>
         <form id="setup-form" class="setup-content">
           <label class="setup-field setup-tribe"><span>Playable tribe</span><select id="setup-tribe">${tribes.map((tribe) => `<option value="${tribe.id}" ${tribe.id === selected.id ? 'selected' : ''}>${tribe.name} · ${tribe.uniqueUnit}</option>`).join('')}</select></label>
           <div class="tribe-preview" id="tribe-preview">${renderTribePreview(selected)}</div>
@@ -173,7 +185,7 @@ export function createUI(state, world) {
           const atWar = relation.status === 'war';
           const treatyActive = relation.status === 'peace' && state.turn < relation.peaceUntilTurn;
           return `<article class="diplomacy-card"><div class="diplomacy-tribe"><i style="--swatch:${tribe.primary}"></i><div><strong>${escapeHtml(tribe.name)}</strong><small>${escapeHtml(tribe.uniqueUnit)} · opinion ${relation.opinion}</small></div></div>
-            <span class="relation relation-${relation.status}">${relation.status}</span><span class="military-power">⚔ ${power}</span>
+            <span class="relation relation-${relation.status}">${relation.status}</span>            <span class="military-power">${uiIcon('swords')} ${power}</span>
             <div class="diplomacy-actions">${atWar
               ? `<label class="tribute-field">Gold tribute <input type="number" min="0" max="50" step="5" value="0" data-tribute="${rival.id}"></label><button class="hud-button" data-offer-peace="${rival.id}">Offer Peace</button>`
               : `<button class="hud-button" data-declare-war="${rival.id}" ${treatyActive ? 'disabled title="Peace treaty is active"' : ''}>Declare War</button>`}
@@ -197,7 +209,7 @@ export function createUI(state, world) {
     }
     const tribe = getTribe(state.getFaction(offer.team).tribeId);
     peaceModal.innerHTML = `<div class="modal-backdrop"></div><section class="peace-dialog" role="dialog" aria-modal="true" aria-labelledby="peace-title">
-      <span class="peace-emblem">⚖</span><span class="eyebrow">A MESSENGER HAS ARRIVED</span><h2 id="peace-title">${escapeHtml(tribe.name)} proposes peace</h2>
+      <span class="peace-emblem">${uiIcon('peace')}</span><span class="eyebrow">A MESSENGER HAS ARRIVED</span><h2 id="peace-title">${escapeHtml(tribe.name)} proposes peace</h2>
       <p>Their envoys offer <strong>${offer.tribute} gold</strong> for a treaty lasting at least five turns.</p>
       <div class="peace-actions"><button class="hud-button" data-reject-peace>Reject and continue the war</button><button class="turn-button" data-accept-peace>Accept treaty</button></div>
     </section>`;
@@ -224,7 +236,11 @@ export function createUI(state, world) {
     renderTree();
     renderDiplomacy();
     renderPeaceOffer();
-    world.sync();
+    world.sync(event);
+    if (event.type === 'combat') audio.play('attack');
+    else if (event.type === 'diplomacy' || event.type === 'peace-offer') audio.play('diplomacy');
+    else if (event.type === 'turn') audio.play('resource');
+    else if (event.type === 'change' && /\bmoved\.$/i.test(state.status)) audio.play('move');
     if (state.status) showToast(state.status);
   }
 
