@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { terrainName } from './gameState.js';
+import { getTribe } from './tribes.js';
 
 const TILE = 1;
 const colors = {
@@ -9,8 +10,6 @@ const colors = {
   mountain: 0x92978d,
   berry: 0x78b34f
 };
-const teamColors = { blue: 0x4b9cf4, red: 0xe95d57 };
-
 function material(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.88, ...extra });
 }
@@ -31,9 +30,11 @@ export class GameWorld {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#bfe1dd');
     this.scene.fog = new THREE.Fog('#bfe1dd', 18, 42);
-    this.camera = new THREE.OrthographicCamera(-7, 7, 4, -4, 0.1, 100);
+    this.center = (state.mapSize - 1) / 2;
+    const initialFrustum = state.mapSize * 0.8;
+    this.camera = new THREE.OrthographicCamera(-initialFrustum, initialFrustum, initialFrustum / 2, -initialFrustum / 2, 0.1, 100);
     this.target = new THREE.Vector3(0, 0, 0);
-    this.cameraOffset = new THREE.Vector3(20, 20, 20).normalize().multiplyScalar(23);
+    this.cameraOffset = new THREE.Vector3(20, 20, 20).normalize().multiplyScalar(state.mapSize * 1.44);
     this.camera.position.copy(this.target).add(this.cameraOffset);
     this.camera.lookAt(this.target);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -50,6 +51,9 @@ export class GameWorld {
     this.pointer = new THREE.Vector2();
     this.tileMeshes = [];
     this.sceneObjects = new Map();
+    this.tribeTextures = new Map();
+    this.mapGroup = new THREE.Group();
+    this.scene.add(this.mapGroup);
     this.highlightGroup = new THREE.Group();
     this.scene.add(this.highlightGroup);
     this.damageContainer = document.createElement('div');
@@ -79,28 +83,235 @@ export class GameWorld {
   }
 
   buildGround() {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), material(0x91b7a0));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.state.mapSize + 8, this.state.mapSize + 8), material(0x91b7a0));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.22;
     ground.receiveShadow = true;
-    this.scene.add(ground);
+    this.mapGroup.add(ground);
+    const terrain = ['water', 'grass', 'forest', 'mountain', 'berry'];
+    for (const type of terrain) {
+      const mountain = type === 'mountain';
+      const mesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(TILE * 0.98, mountain ? 0.38 : 0.2, TILE * 0.98),
+        material(colors[type]),
+        this.state.mapSize * this.state.mapSize
+      );
+      const entries = [];
+      const transform = new THREE.Object3D();
+      let index = 0;
+      for (const tile of this.state.grid.flat().filter((item) => item.type === type)) {
+        transform.position.set(tile.x - this.center, tile.height + (mountain ? 0.18 : -0.1), tile.z - this.center);
+        transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix);
+        entries.push({ x: tile.x, z: tile.z });
+        index += 1;
+      }
+      mesh.count = index;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.userData.tiles = entries;
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      this.tileMeshes.push(mesh);
+      this.mapGroup.add(mesh);
+    }
+    const cloudGeometry = new THREE.SphereGeometry(1, 7, 5);
+    const cloudMaterial = new THREE.MeshStandardMaterial({
+      color: 0xe4edf2,
+      roughness: 1,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false
+    });
+    this.fogMesh = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, this.state.mapSize * this.state.mapSize * 3);
+    this.fogMesh.renderOrder = 3;
+    this.fogMesh.userData.fog = true;
+    this.mapGroup.add(this.fogMesh);
     for (const tile of this.state.grid.flat()) {
       const group = new THREE.Group();
-      group.position.set(tile.x - 4.5, tile.height, tile.z - 4.5);
+      group.position.set(tile.x - this.center, tile.height, tile.z - this.center);
       group.userData.tile = { x: tile.x, z: tile.z };
-      const base = new THREE.Mesh(new THREE.BoxGeometry(TILE * 0.98, tile.type === 'mountain' ? 0.38 : 0.2, TILE * 0.98), material(colors[tile.type]));
-      base.position.y = tile.type === 'mountain' ? 0.18 : -0.1;
-      base.receiveShadow = true;
-      base.castShadow = true;
-      base.userData.tile = group.userData.tile;
-      group.add(base);
-      this.tileMeshes.push(base);
       if (tile.type === 'water') this.addWaterDetail(group, tile);
       if (tile.type === 'forest') this.addForest(group, tile);
       if (tile.type === 'mountain') this.addMountain(group, tile);
       if (tile.type === 'berry') this.addBerryBushes(group, tile);
-      this.scene.add(group);
+      this.mapGroup.add(group);
       this.sceneObjects.set(`${tile.x},${tile.z}`, group);
+    }
+  }
+
+  rebuild() {
+    this.scene.remove(this.mapGroup);
+    disposeObject(this.mapGroup);
+    this.mapGroup = new THREE.Group();
+    this.center = (this.state.mapSize - 1) / 2;
+    this.scene.add(this.mapGroup);
+    this.sceneObjects.clear();
+    this.tileMeshes = [];
+    this.target.set(0, 0, 0);
+    this.cameraOffset.set(20, 20, 20).normalize().multiplyScalar(this.state.mapSize * 1.44);
+    this.camera.position.copy(this.target).add(this.cameraOffset);
+    this.camera.lookAt(this.target);
+    this.camera.zoom = 1;
+    this.buildGround();
+    this.resize();
+  }
+
+  updateFog() {
+    if (!this.fogMesh) return;
+    const transform = new THREE.Object3D();
+    let index = 0;
+    if (this.state.fogEnabled) {
+      for (const tile of this.state.grid.flat()) {
+        if (this.state.isVisible(tile.x, tile.z)) continue;
+        const seed = (tile.x * 19 + tile.z * 37) % 17;
+        const cloudBase = tile.height + (tile.type === 'mountain' ? 1.08 : 0.72);
+        for (let part = 0; part < 3; part += 1) {
+          const angle = part * Math.PI * 2 / 3 + seed;
+          transform.position.set(
+            tile.x - this.center + Math.cos(angle) * 0.16,
+            cloudBase + (part % 2) * 0.05,
+            tile.z - this.center + Math.sin(angle) * 0.16
+          );
+          const scale = part === 0 ? 0.43 : 0.34;
+          transform.scale.set(scale, 0.23, scale);
+          transform.rotation.set(0, angle, 0);
+          transform.updateMatrix();
+          this.fogMesh.setMatrixAt(index, transform.matrix);
+          index += 1;
+        }
+      }
+    }
+    this.fogMesh.count = index;
+    this.fogMesh.instanceMatrix.needsUpdate = true;
+    this.fogMesh.computeBoundingSphere();
+  }
+
+  tribeTexture(tribe) {
+    if (this.tribeTextures.has(tribe.id)) return this.tribeTextures.get(tribe.id);
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D is required to create procedural faction textures.');
+    ctx.fillStyle = tribe.primary;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = tribe.accent;
+    ctx.fillStyle = tribe.accent;
+    ctx.lineWidth = 6;
+    const pattern = {
+      roman: 'brickwork', viking: 'scales', eastern: 'runes', desert: 'stripes',
+      tropical: 'camo', forest: 'scales', royal: 'runes', obsidian: 'camo',
+      sun: 'stripes', monk: 'brickwork', feathered: 'scales', steppe: 'stripes',
+      ice: 'frost', arcane: 'runes', chitin: 'chitin'
+    }[tribe.skin];
+    if (pattern === 'stripes') {
+      for (let x = -128; x < 256; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 128, 128); ctx.stroke(); }
+    } else if (pattern === 'scales') {
+      for (let y = 12; y < 128; y += 28) {
+        for (let x = (y % 2) * 18; x < 128; x += 36) { ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.stroke(); }
+      }
+    } else if (pattern === 'runes') {
+      for (let y = 8; y < 128; y += 28) for (let x = 8; x < 128; x += 28) {
+        ctx.beginPath(); ctx.moveTo(x - 6, y - 8); ctx.lineTo(x + 5, y - 2); ctx.lineTo(x - 4, y + 7); ctx.lineTo(x + 7, y + 8); ctx.stroke();
+      }
+    } else if (pattern === 'brickwork') {
+      for (let y = 0; y < 128; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y); ctx.stroke(); }
+      for (let y = 0; y < 128; y += 32) for (let x = (y / 32 % 2) * 16; x < 128; x += 32) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+      }
+    } else if (pattern === 'camo') {
+      for (let y = 0; y < 128; y += 20) for (let x = 0; x < 128; x += 20) {
+        ctx.globalAlpha = ((x * 3 + y * 7) % 9) / 15 + 0.2;
+        ctx.beginPath();
+        ctx.ellipse(x + 9, y + 9, 9, 6, ((x + y) % 4) * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (pattern === 'frost') {
+      for (let y = 12; y < 128; y += 32) for (let x = 12; x < 128; x += 32) {
+        ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x, y + 11); ctx.moveTo(x - 10, y - 6); ctx.lineTo(x + 10, y + 6); ctx.moveTo(x - 10, y + 6); ctx.lineTo(x + 10, y - 6); ctx.stroke();
+      }
+    } else {
+      for (let y = 0; y < 144; y += 24) for (let x = (y / 24 % 2) * 12; x < 144; x += 24) {
+        ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.lineTo(x + 12, y); ctx.lineTo(x + 24, y + 12); ctx.lineTo(x + 12, y + 24); ctx.closePath(); ctx.stroke();
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.tribeTextures.set(tribe.id, texture);
+    return texture;
+  }
+
+  addCrest(group, tribe, y, scale = 1) {
+    const color = material(tribe.accent, { flatShading: true });
+    const style = ['roman', 'viking', 'eastern', 'desert', 'tropical', 'forest', 'royal', 'obsidian', 'sun', 'monk', 'feathered', 'steppe', 'ice', 'arcane', 'chitin'].indexOf(tribe.skin);
+    const add = (geometry, x, height, z, rotation = 0) => {
+      const crest = new THREE.Mesh(geometry, color);
+      crest.position.set(x * scale, y + height * scale, z * scale);
+      crest.rotation.z = rotation;
+      crest.castShadow = true;
+      group.add(crest);
+    };
+    const cone = (radius, height, x, y, rotation = 0, sides = 5) => add(new THREE.ConeGeometry(radius * scale, height * scale, sides), x, y, 0, rotation);
+    if (style === 0) {
+      cone(0.055, 0.4, 0, 0.22, -0.18, 5);
+      cone(0.08, 0.13, 0, 0.02, 0, 4);
+    } else if (style === 1) {
+      cone(0.07, 0.32, -0.13, 0.1, 0.55, 4);
+      cone(0.07, 0.32, 0.13, 0.1, -0.55, 4);
+    } else if (style === 2) {
+      [-0.17, 0, 0.17].forEach((x, index) => cone(0.07, 0.32 + (index === 1 ? 0.12 : 0), x, 0.12, (index - 1) * 0.35, 4));
+    } else if (style === 3) {
+      const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.14 * scale, 0.035 * scale, 5, 10, Math.PI * 1.55), color);
+      crescent.position.set(0, y + 0.12 * scale, 0);
+      crescent.rotation.set(Math.PI / 2, 0, -Math.PI / 4);
+      group.add(crescent);
+    } else if (style === 4) {
+      [-0.12, 0, 0.12].forEach((x) => cone(0.055, 0.35, x, 0.14, x * 2, 4));
+      add(new THREE.SphereGeometry(0.08 * scale, 6, 4), 0, 0.32, 0);
+    } else if (style === 5) {
+      [-0.12, 0.12].forEach((x) => {
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.11 * scale, 5, 4), color);
+        leaf.position.set(x * scale, y + 0.16 * scale, 0);
+        leaf.scale.set(0.65, 1.8, 0.45);
+        leaf.rotation.z = x < 0 ? 0.5 : -0.5;
+        group.add(leaf);
+      });
+    } else if (style === 6) {
+      add(new THREE.TorusGeometry(0.16 * scale, 0.035 * scale, 5, 10), 0, 0.08, 0);
+      [-0.12, 0, 0.12].forEach((x) => cone(0.045, 0.19, x, 0.24, 0, 4));
+    } else if (style === 7) {
+      [-0.15, 0, 0.15].forEach((x, index) => cone(0.06, 0.3 + (index === 1 ? 0.14 : 0), x, 0.1, x * 2, 4));
+    } else if (style === 8) {
+      add(new THREE.CylinderGeometry(0.12 * scale, 0.12 * scale, 0.07 * scale, 12), 0, 0.15, 0);
+      for (let index = 0; index < 8; index += 1) {
+        const angle = index * Math.PI / 4;
+        cone(0.025, 0.14, Math.cos(angle) * 0.18, 0.15 + Math.sin(angle) * 0.18, -angle, 4);
+      }
+    } else if (style === 9) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.16 * scale, 0.025 * scale, 4, 12), color);
+      halo.position.set(0, y + 0.25 * scale, 0);
+      halo.rotation.x = Math.PI / 2;
+      group.add(halo);
+    } else if (style === 10) {
+      [-0.13, 0, 0.13].forEach((x, index) => cone(0.055, 0.34 + (index === 1 ? 0.12 : 0), x, 0.14, x * -2, 5));
+    } else if (style === 11) {
+      const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * scale, 0.04 * scale, 0.55 * scale, 5), color);
+      lance.position.set(0.11 * scale, y + 0.2 * scale, 0);
+      lance.rotation.z = -0.32;
+      group.add(lance);
+      cone(0.07, 0.14, 0.2, 0.47, 0, 4);
+    } else if (style === 12) {
+      [-0.1, 0.1].forEach((x) => add(new THREE.OctahedronGeometry(0.14 * scale), x, 0.12, 0));
+    } else if (style === 13) {
+      const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.16 * scale, 0.025 * scale, 4, 12), color);
+      orbit.position.set(0, y + 0.14 * scale, 0);
+      orbit.rotation.set(0.55, 0.2, 0.5);
+      group.add(orbit);
+      add(new THREE.OctahedronGeometry(0.08 * scale), 0, 0.32, 0);
+    } else {
+      [-0.14, 0.14].forEach((x) => cone(0.055, 0.26, x, 0.1, x < 0 ? 0.5 : -0.5, 4));
+      add(new THREE.IcosahedronGeometry(0.12 * scale, 0), 0, 0.24, 0);
     }
   }
 
@@ -169,9 +380,10 @@ export class GameWorld {
 
   makeBuilding(type, team = 'blue') {
     const group = new THREE.Group();
+    const tribe = getTribe(this.state.getFaction(team)?.tribeId ?? this.state.tribeId);
     const stone = material(type === 'town' ? 0xe9e3ce : type === 'mine' ? 0x6f7776 : 0xd4c7a2);
     const wood = material(0x8f653e);
-    const roof = material(teamColors[team] ?? teamColors.blue);
+    const roof = material(0xffffff, { map: this.tribeTexture(tribe) });
     if (type === 'town') {
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.46, 0.58), stone);
       body.position.y = 0.25;
@@ -233,13 +445,15 @@ export class GameWorld {
       roofPart.rotation.y = Math.PI / 4;
       group.add(roofPart);
     }
+    this.addCrest(group, tribe, type === 'town' ? 1.25 : 0.68, type === 'town' ? 0.8 : 0.55);
     return group;
   }
 
   makeUnit(unit) {
     const group = new THREE.Group();
-    const team = material(teamColors[unit.team] ?? teamColors.blue);
-    const cloth = material(unit.type === 'villager' ? 0xe9d4a7 : unit.type === 'archer' ? 0x3d8660 : 0x7e6754);
+    const tribe = getTribe(unit.tribeId);
+    const team = material(tribe.primary);
+    const cloth = material(0xffffff, { map: this.tribeTexture(tribe) });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.36, 6), cloth);
     body.position.y = 0.25;
     body.castShadow = true;
@@ -248,7 +462,12 @@ export class GameWorld {
     head.position.y = 0.5;
     head.castShadow = true;
     group.add(head);
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.035), team);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.12, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2), material(tribe.primary));
+    helmet.position.y = 0.55;
+    helmet.castShadow = true;
+    group.add(helmet);
+    this.addCrest(group, tribe, 0.61, 0.42);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.035), material(tribe.accent));
     shield.position.set(-0.16, 0.28, 0.02);
     group.add(shield);
     if (unit.type === 'archer' || unit.type === 'crossbowman') {
@@ -282,7 +501,7 @@ export class GameWorld {
     const hpBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.04), material(0x3b4344));
     hpBack.position.set(0, 0.79, 0);
     group.add(hpBack);
-    const hp = new THREE.Mesh(new THREE.BoxGeometry(0.38 * Math.max(0, unit.hp / unit.maxHp), 0.025, 0.05), material(unit.team === 'red' ? 0xff7972 : 0x6ddd91));
+    const hp = new THREE.Mesh(new THREE.BoxGeometry(0.38 * Math.max(0, unit.hp / unit.maxHp), 0.025, 0.05), material(unit.team === 'blue' ? 0x6ddd91 : 0xff7972));
     hp.position.set(-0.19 + 0.38 * Math.max(0, unit.hp / unit.maxHp) / 2, 0.8, 0.01);
     group.add(hp);
     group.userData.unit = unit.id;
@@ -293,7 +512,7 @@ export class GameWorld {
     for (const [key, group] of this.sceneObjects) {
       const [x, z] = key.split(',').map(Number);
       const tile = this.state.getTile(x, z);
-      for (const child of [...group.children].slice(1)) {
+      for (const child of [...group.children]) {
         if (child.userData.dynamicBuilding) {
           group.remove(child);
           disposeObject(child);
@@ -303,23 +522,26 @@ export class GameWorld {
         const building = this.makeBuilding(tile.building.type, tile.building.team);
         building.position.y = tile.type === 'mountain' ? 0.35 : 0;
         building.userData.dynamicBuilding = true;
+        building.visible = this.state.isVisible(x, z) || tile.building.team === 'blue';
         group.add(building);
       }
     }
-    for (const child of [...this.scene.children]) {
+    for (const child of [...this.mapGroup.children]) {
       if (child.userData.dynamicUnit) {
-        this.scene.remove(child);
+        this.mapGroup.remove(child);
         disposeObject(child);
       }
     }
     this.state.units.forEach((unit) => {
+      if (unit.team !== 'blue' && !this.state.isVisible(unit.x, unit.z)) return;
       const tile = this.state.getTile(unit.x, unit.z);
       const mesh = this.makeUnit(unit);
-      mesh.position.set(unit.x - 4.5, (tile?.height ?? 0) + 0.08, unit.z - 4.5);
+      mesh.position.set(unit.x - this.center, (tile?.height ?? 0) + 0.08, unit.z - this.center);
       mesh.userData.dynamicUnit = true;
       mesh.traverse((part) => { if (part.isMesh) part.userData.tile = { x: unit.x, z: unit.z }; });
-      this.scene.add(mesh);
+      this.mapGroup.add(mesh);
     });
+    this.updateFog();
     this.drawHighlights();
     this.drawDamage();
   }
@@ -331,20 +553,21 @@ export class GameWorld {
     const selectedTile = this.state.getTile(x, z);
     if (selectedTile) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.025, 0.96), new THREE.MeshBasicMaterial({ color: 0xffe59a }));
-      frame.position.set(x - 4.5, selectedTile.height + 0.12, z - 4.5);
+      frame.position.set(x - this.center, selectedTile.height + 0.12, z - this.center);
       this.highlightGroup.add(frame);
       const cornerGeo = new THREE.BoxGeometry(0.16, 0.035, 0.045);
       for (const [cx, cz, angle] of [[-0.39, -0.39, 0], [0.39, -0.39, Math.PI / 2], [0.39, 0.39, 0], [-0.39, 0.39, Math.PI / 2]]) {
         const corner = new THREE.Mesh(cornerGeo, new THREE.MeshBasicMaterial({ color: 0xffdd82 }));
-        corner.position.set(x - 4.5 + cx, selectedTile.height + 0.14, z - 4.5 + cz);
+        corner.position.set(x - this.center + cx, selectedTile.height + 0.14, z - this.center + cz);
         corner.rotation.y = angle;
         this.highlightGroup.add(corner);
       }
     }
     const addHighlight = (pos, color) => {
       const tile = this.state.getTile(pos.x, pos.z);
+      if (!tile || !this.state.isVisible(pos.x, pos.z)) return;
       const highlight = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.035, 0.88), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.56 }));
-      highlight.position.set(pos.x - 4.5, tile.height + 0.14, pos.z - 4.5);
+      highlight.position.set(pos.x - this.center, tile.height + 0.14, pos.z - this.center);
       this.highlightGroup.add(highlight);
     };
     this.state.validMoves().forEach((pos) => addHighlight(pos, 0x55e6d0));
@@ -359,7 +582,7 @@ export class GameWorld {
       node.className = 'damage-number';
       node.textContent = `−${event.amount}`;
       this.damageContainer.appendChild(node);
-      const worldPos = new THREE.Vector3(event.x - 4.5, (this.state.getTile(event.x, event.z)?.height ?? 0) + 1.25, event.z - 4.5).project(this.camera);
+      const worldPos = new THREE.Vector3(event.x - this.center, (this.state.getTile(event.x, event.z)?.height ?? 0) + 1.25, event.z - this.center).project(this.camera);
       const rect = this.renderer.domElement.getBoundingClientRect();
       node.style.left = `${((worldPos.x + 1) / 2) * rect.width}px`;
       node.style.top = `${((1 - worldPos.y) / 2) * rect.height}px`;
@@ -374,6 +597,9 @@ export class GameWorld {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const intersections = this.raycaster.intersectObjects(this.scene.children, true);
     for (const hit of intersections) {
+      if (hit.object.userData.tiles && Number.isInteger(hit.instanceId)) {
+        return hit.object.userData.tiles[hit.instanceId];
+      }
       let object = hit.object;
       while (object && !object.userData.tile) object = object.parent;
       if (object?.userData.tile) return object.userData.tile;
@@ -404,7 +630,7 @@ export class GameWorld {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     const aspect = width / height;
-    const frustumHeight = 8.2;
+    const frustumHeight = this.state.mapSize * 0.8;
     this.camera.left = (-frustumHeight * aspect) / 2;
     this.camera.right = (frustumHeight * aspect) / 2;
     this.camera.top = frustumHeight / 2;
@@ -428,6 +654,8 @@ export class GameWorld {
       }
     });
     this.renderer.dispose();
+    this.tribeTextures.forEach((texture) => texture.dispose());
+    this.tribeTextures.clear();
   }
 }
 

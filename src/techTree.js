@@ -27,6 +27,75 @@ export const technologies = [
   { id: 'guilds', name: 'Guilds', icon: '♧', age: 3, cost: { gold: 60, food: 35 }, requires: ['gold-mining', 'town-watch'], description: 'Town Centers yield +2 gold.' }
 ];
 
+const tribalDiscoveries = {
+  imperia: ['Road Legions', 'Civic Granaries', 'Pilum Forging', 'Marching Cohorts', 'Imperial Roads', 'Legionary Standards'],
+  nordheim: ['Fjord Lore', 'Longhouse Stores', 'Raven Axes', 'Shieldwall Drill', 'Storm Raiders', 'Berserker Oath'],
+  dynastia: ['Jade Census', 'Silk Granaries', 'Repeating Bows', 'Layered Defenses', 'Dragon Kilns', 'Chu-Ko-Nu Corps'],
+  dunesfolk: ['Caravan Routes', 'Oasis Gardens', 'Sun-Baked Arrows', 'Desert Convoys', 'Mirage Tactics', 'Camel Archer Corps'],
+  atollia: ['Reef Harvesting', 'Tidal Gardens', 'Coral Blades', 'Outrigger Craft', 'Monsoon Charts', 'War Canoe Fleet'],
+  sherwood: ['Greenwood Lore', 'Forest Commons', 'Yew Bows', 'Hidden Paths', 'Living Ramparts', 'Longbow Companies'],
+  aurelia: ['Courtly Ledgers', 'Royal Orchards', 'Gilded Blades', 'Noble Retinues', 'Crown Diplomacy', 'Royal Guard Charter'],
+  ashlands: ['Cinder Forges', 'Ashen Stores', 'Obsidian Edges', 'Dread March', 'Blackened Plate', 'Dread Knight Order'],
+  savanna: ['Sunward Trails', 'Golden Harvest', 'Solar Lances', 'Open Plains', 'Radiant Standards', 'Sun Lancer Cohorts'],
+  monastery: ['Quiet Contemplation', 'Temple Gardens', 'Iron Discipline', 'Pilgrim Roads', 'Sacred Resolve', 'Warrior Vows'],
+  quetzal: ['Feathered Scouts', 'Jungle Terraces', 'Jade Macuahuitl', 'Jaguar Paths', 'Eagle Drums', 'Jaguar Warrior Rite'],
+  silkroad: ['Waystation Ledgers', 'Steppe Pastures', 'Lancer Saddles', 'Caravan Guard', 'Silk Diplomacy', 'Steppe Lancer Corps'],
+  frostborn: ['Glacier Mapping', 'Winter Stores', 'Ice-Honed Steel', 'Frostbound Routes', 'Aurora Wards', 'Ice Sled Teams'],
+  sylvan: ['Leyline Gathering', 'Blooming Groves', 'Arcane Bolts', 'Wisp Paths', 'Astral Harness', 'Arcane Rider Pact'],
+  mycelia: ['Spore Cultivation', 'Mycelial Beds', 'Chitin Blades', 'Rooted Bulwarks', 'Living Carapace', 'Chitin Brute Brood']
+};
+
+const tribalEffects = [
+  { yield: { food: 1 }, description: 'Settlements yield +1 food each turn.' },
+  { yield: { wood: 1 }, description: 'Lumber Camps yield +1 wood each turn.' },
+  { damage: 1, description: 'Tribal fighters deal +1 damage.' },
+  { health: 2, description: 'Tribal fighters gain +2 maximum health.' },
+  { yield: { gold: 1 }, description: 'Town Centers yield +1 gold each turn.' },
+  { damage: 1, description: 'Unlock the tribe’s signature unit at the Town Center; tribal units deal +1 damage.' }
+];
+
+const uniqueIcons = ['✦', '♧', '⚔', '▤', '◆', '♞'];
+const uniqueCosts = [
+  { food: 20 }, { wood: 25 }, { gold: 25 }, { food: 35, wood: 20 }, { gold: 45, stone: 20 }, { food: 50, gold: 45 }
+];
+
+export function getUniqueTechs(tribeId) {
+  const names = tribalDiscoveries[tribeId] ?? tribalDiscoveries.imperia;
+  return names.map((name, index) => {
+    const id = `${tribeId}-${index + 1}`;
+    const effect = tribalEffects[index];
+    return {
+      id,
+      name,
+      icon: uniqueIcons[index],
+      age: [0, 1, 1, 2, 3, 3][index],
+      cost: uniqueCosts[index],
+      requires: index === 0
+        ? ['loom']
+        : index === 1
+          ? [`${tribeId}-1`, 'wheelbarrow']
+          : index === 2
+            ? [`${tribeId}-2`, 'forging']
+            : index === 3
+              ? [`${tribeId}-3`, 'crossbowman']
+              : index === 4
+                ? [`${tribeId}-4`, 'chemistry']
+                : [`${tribeId}-5`, 'paladin'],
+      description: effect.description,
+      unique: true,
+      effect: { ...effect, uniqueUnit: index === 5 }
+    };
+  });
+}
+
+export function getTechnologies(tribeId) {
+  return [...technologies, ...getUniqueTechs(tribeId)];
+}
+
+export function getTech(tribeId, id) {
+  return getTechnologies(tribeId).find((tech) => tech.id === id);
+}
+
 export function getTechStatus(tech, state) {
   if (state.researched.has(tech.id)) return 'researched';
   const available = tech.age <= state.ageIndex
@@ -41,6 +110,6 @@ export function getTechById(id) {
 
 export function canAdvanceAge(state) {
   if (state.ageIndex >= ages.length - 1) return false;
-  const researchedThisAge = technologies.filter((tech) => tech.age === state.ageIndex && state.researched.has(tech.id)).length;
+  const researchedThisAge = getTechnologies(state.tribeId).filter((tech) => tech.age === state.ageIndex && state.researched.has(tech.id)).length;
   return researchedThisAge >= 2 && state.resources.food >= 40 && state.resources.gold >= 30;
 }

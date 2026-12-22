@@ -9,9 +9,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "three": "0.169.0"
   },
   "devDependencies": {
-    "vite": "5.4.21"
+    "@capacitor/cli": "7.6.11",
+    "vite": "6.4.6"
+  },
+  "overrides": {
+    "tar": "8.1.12"
   }
 }
