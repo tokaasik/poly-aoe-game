@@ -18,12 +18,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - uses: android-actions/setup-android@v3
       - name: Build web app
         run: npm install && npm run build
       - name: Add Android platform
-        run: npx cap add android
-      - name: Lock Android to landscape
         run: |
+          rm -rf android
+          npx cap add android
+      - name: Lock Android to landscape & force Java 21
+        run: |
+          echo "org.gradle.java.home=${JAVA_HOME_21_X64}" >> android/gradle.properties
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           path = "android/app/src/main/AndroidManifest.xml"
