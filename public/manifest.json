@@ -1,0 +1,24 @@
+{
+  "name": "Kingdoms & Conquests",
+  "short_name": "Kingdoms",
+  "description": "A low-poly turn-based kingdom strategy game.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23111827'/%3E%3Cpath d='M32 145V48h22l42 51 42-51h22v97h-27V88l-37 43-37-43v57z' fill='%23e5b25d'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23111827'/%3E%3Cpath d='M86 386V126h59l111 137 111-137h59v260h-73V233L256 349 159 233v153z' fill='%23e5b25d'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
