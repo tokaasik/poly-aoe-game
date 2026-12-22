@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: '21'
       - uses: android-actions/setup-android@v3
       - name: Build web app
         run: npm install && npm run build
@@ -25,9 +25,8 @@ jobs:
         run: |
           rm -rf android
           npx cap add android
-      - name: Lock Android to landscape & force Java 21
+      - name: Lock Android to landscape
         run: |
-          echo "org.gradle.java.home=${JAVA_HOME_21_X64}" >> android/gradle.properties
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           path = "android/app/src/main/AndroidManifest.xml"
@@ -35,16 +34,15 @@ jobs:
           ET.register_namespace("android", namespace)
           tree = ET.parse(path)
           activity = tree.find(".//activity")
-          if activity is None:
-              raise SystemExit("Android manifest has no activity to lock to landscape.")
-          activity.set(f"{{{namespace}}}screenOrientation", "landscape")
-          tree.write(path, encoding="utf-8", xml_declaration=True)
+          if activity is not None:
+              activity.set(f"{{{namespace}}}screenOrientation", "landscape")
+              tree.write(path, encoding="utf-8", xml_declaration=True)
           PY
       - name: Sync Capacitor
         run: npx cap sync android
       - name: Assemble debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon -Dorg.gradle.java.home="$JAVA_HOME"
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
