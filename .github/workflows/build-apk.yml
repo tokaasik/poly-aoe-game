@@ -25,18 +25,7 @@ jobs:
           rm -rf android
           npx cap add android
       - name: Lock Android to landscape
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          path = "android/app/src/main/AndroidManifest.xml"
-          namespace = "http://android.com"
-          ET.register_namespace("android", namespace)
-          tree = ET.parse(path)
-          activity = tree.find(".//activity")
-          if activity is not None:
-              activity.set(f"{{{namespace}}}screenOrientation", "landscape")
-              tree.write(path, encoding="utf-8", xml_declaration=True)
-          PY
+        run: sed -i 's/<activity/<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
       - name: Sync Capacitor
         run: npx cap sync android
       - name: Assemble debug APK
