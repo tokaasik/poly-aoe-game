@@ -103,3 +103,46 @@ button:focus-visible { outline: 2px solid #a9e8dc; outline-offset: 3px; }
 @media (max-height: 460px) {
   .top-hud { min-height: 55px; padding-block: 7px; }.side-hud { top: 64px; }.turn-card { padding: 8px 10px; }.bottom-hud { min-height: 72px; }.map-label { bottom: 80px; }.action-button { min-height: 47px; }
 }
+
+.tech-board { height: 660px; }
+.tech-node.tech-unique { border-color: rgba(235, 190, 91, .72); background: linear-gradient(115deg, rgba(115, 82, 30, .56), #192834 68%); box-shadow: 0 0 13px rgba(232, 189, 113, .12); }
+.tech-unique .tech-icon, .legend-unique { color: #f2cb72; }
+.legend-unique { background: #e8bd71; }
+.tech-unique.tech-researched { background: rgba(121, 91, 43, .74); border-color: #f0cc7b; }
+.setup-dialog, .diplomacy-dialog, .peace-dialog { position: relative; z-index: 1; width: min(900px, 100%); max-height: 94%; overflow: auto; border: 1px solid rgba(236, 214, 168, .28); border-radius: 16px; background: #121d29; box-shadow: 0 24px 90px rgba(0, 0, 0, .5); }
+.setup-dialog { aspect-ratio: 16 / 9; display: flex; flex-direction: column; }
+.setup-dialog .modal-header { padding: 18px 24px 13px; }
+.setup-content { flex: 1; min-height: 0; padding: 18px 24px 20px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto; gap: 13px 22px; }
+.setup-field { min-width: 0; display: flex; flex-direction: column; gap: 7px; color: #e6e8df; font-size: 11px; font-weight: 650; }
+.setup-field > span { display: flex; justify-content: space-between; color: #e9d5a4; }
+.setup-field > small, .visibility-options small { color: #99aaa7; font-size: 9px; font-weight: 400; line-height: 1.5; }
+.setup-field select, .tribute-field input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .17); border-radius: 7px; background: #1a2a36; color: var(--ink); font: inherit; }
+.setup-field input[type="range"] { accent-color: #e8bd71; }
+.setup-tribe { grid-column: 1; grid-row: 1; }
+.tribe-preview { grid-column: 1; grid-row: 2; min-height: 110px; padding: 13px; display: grid; grid-template-columns: auto 1fr; align-content: start; align-items: center; gap: 6px 10px; border: 1px solid rgba(255, 255, 255, .12); border-radius: 9px; background: rgba(255, 255, 255, .035); }
+.tribe-preview strong, .tribe-preview small { display: block; }.tribe-preview strong { font: 600 15px Georgia, serif; }.tribe-preview small { margin-top: 4px; color: #aab6b1; font-size: 9px; text-transform: capitalize; }
+.tribe-colors { display: flex; gap: 5px; grid-row: span 2; }.tribe-colors i, .diplomacy-tribe > i { width: 19px; height: 19px; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; background: var(--swatch); }
+.tribe-tech-preview { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; margin-top: 7px; color: #e8c879; font-size: 8px; }
+.tribe-tech-preview span::before { content: "✦"; margin-right: 5px; color: #f0ce7d; }
+.setup-map { grid-column: 2; grid-row: 1; }.setup-visibility { grid-column: 2; grid-row: 2; }.setup-rivals { grid-column: 2; grid-row: 3; }
+.visibility-options { display: grid; gap: 7px; }.visibility-options label { display: flex; align-items: center; gap: 8px; }.visibility-options input { accent-color: #e8bd71; }
+.setup-start { grid-column: 1 / -1; justify-self: end; min-width: 200px; }
+.diplomacy-dialog { width: min(720px, 100%); }.diplomacy-list { padding: 16px 20px 20px; display: grid; gap: 9px; max-height: 65vh; overflow: auto; }
+.diplomacy-card { display: grid; grid-template-columns: minmax(150px, 1fr) 72px 62px auto; align-items: center; gap: 10px; padding: 11px; border: 1px solid rgba(255,255,255,.11); border-radius: 9px; background: rgba(255,255,255,.035); }
+.diplomacy-tribe { display: flex; align-items: center; gap: 9px; }.diplomacy-tribe strong, .diplomacy-tribe small { display: block; }.diplomacy-tribe strong { font: 600 13px Georgia, serif; }.diplomacy-tribe small { margin-top: 4px; color: #99aaa7; font-size: 8px; }
+.relation { width: fit-content; padding: 5px 8px; border-radius: 999px; color: #b9c5c0; background: rgba(255,255,255,.08); font-size: 8px; text-transform: uppercase; }.relation-war { color: #ff9e91; background: rgba(196, 57, 51, .18); }.relation-peace { color: #8fe0bd; background: rgba(45, 153, 111, .16); }
+.military-power { color: #e8c879; font-size: 10px; }.diplomacy-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }.diplomacy-actions .hud-button { height: 31px; padding: 0 9px; font-size: 8px; }.hud-button:disabled { opacity: .4; cursor: not-allowed; }
+.tribute-field { display: flex; align-items: center; gap: 5px; color: #9eaaa5; font-size: 8px; }.tribute-field input { width: 58px; height: 30px; padding: 0 5px; font-size: 9px; }
+.peace-dialog { width: min(480px, 100%); padding: 30px; text-align: center; }.peace-emblem { display: block; margin: 0 auto 10px; color: #e8bd71; font-size: 34px; }.peace-dialog h2 { margin: 8px 0; font: 600 23px Georgia, serif; }.peace-dialog p { color: #adbab5; font-size: 11px; line-height: 1.6; }.peace-dialog p strong { color: #f2cf82; }.peace-actions { display: flex; justify-content: center; gap: 9px; margin-top: 20px; }.peace-actions .hud-button, .peace-actions .turn-button { min-height: 38px; height: auto; padding: 7px 12px; font-size: 9px; }
+
+@media (max-width: 760px) {
+  .top-hud { gap: 5px; }.top-actions { gap: 4px; }.top-actions .hud-button { padding: 0 6px; font-size: 8px; }
+  .setup-dialog { aspect-ratio: auto; width: min(620px, 100%); max-height: 96%; }.setup-dialog .modal-header { padding: 12px 15px 9px; }.setup-content { padding: 12px 15px 14px; gap: 9px 12px; }
+  .setup-field { font-size: 9px; }.setup-field select { height: 30px; font-size: 9px; }.tribe-preview { min-height: 95px; padding: 8px; }.tribe-preview strong { font-size: 12px; }.tribe-tech-preview { font-size: 7px; }.setup-start { min-width: 0; font-size: 9px; }
+  .diplomacy-dialog .modal-header { padding: 12px 15px 9px; }.diplomacy-list { padding: 10px; }.diplomacy-card { grid-template-columns: minmax(100px, 1fr) auto auto; gap: 6px; padding: 8px; }.diplomacy-actions { grid-column: 1 / -1; justify-content: flex-end; }.tribute-field { margin-right: auto; }
+  .peace-dialog { padding: 22px 15px; }.peace-actions { flex-direction: column; }
+}
+
+@media (max-height: 460px) {
+  .setup-content { padding-block: 8px; gap: 7px 12px; }.tribe-preview { min-height: 82px; padding: 7px; }.tribe-tech-preview { gap: 3px 7px; }.setup-field { gap: 4px; }
+}

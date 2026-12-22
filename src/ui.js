@@ -1,5 +1,6 @@
-import { ages, technologies, getTechStatus, canAdvanceAge } from './techTree.js';
+import { ages, getTechnologies, getTechStatus, canAdvanceAge, getUniqueTechs } from './techTree.js';
 import { terrainName, costs } from './gameState.js';
+import { getTribe, tribes } from './tribes.js';
 
 const resourceMeta = [
   ['food', '✦', 'Food'],
@@ -8,7 +9,7 @@ const resourceMeta = [
   ['stone', '⬡', 'Stone']
 ];
 
-const actionIcons = { farm: '♧', lumber: '⚒', mine: '◆', watchtower: '♜', villager: '♙', warrior: '⚔', archer: '➶', crossbowman: '⌁', knight: '♞', trebuchet: '◈', advance: '↗', move: '⇢', attack: '⚔' };
+const actionIcons = { farm: '♧', lumber: '⚒', mine: '◆', watchtower: '♜', villager: '♙', warrior: '⚔', archer: '➶', crossbowman: '⌁', knight: '♞', trebuchet: '◈', unique: '✦', advance: '↗', move: '⇢', attack: '⚔' };
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -25,6 +26,9 @@ export function createUI(state, world) {
   const actionBar = document.querySelector('#bottom-hud');
   const toast = document.querySelector('#toast');
   const modal = document.querySelector('#tech-modal');
+  const setupModal = document.querySelector('#setup-modal');
+  const diplomacyModal = document.querySelector('#diplomacy-modal');
+  const peaceModal = document.querySelector('#peace-modal');
   const rotateWarning = document.querySelector('#rotate-warning');
   let toastTimer;
 
@@ -64,6 +68,7 @@ export function createUI(state, world) {
 
   function renderTree() {
     if (modal.classList.contains('hidden')) return;
+    const technologies = getTechnologies(state.tribeId);
     const scroll = modal.querySelector('.tech-viewport')?.scrollLeft ?? 0;
     const positions = new Map();
     const columnWidth = 232;
@@ -82,16 +87,16 @@ export function createUI(state, world) {
       const status = getTechStatus(tech, state);
       const pos = positions.get(tech.id);
       const stateLabel = status === 'researched' ? 'RESEARCHED' : status === 'available' ? 'READY' : 'LOCKED';
-      return `<button class="tech-node tech-${status}" type="button" data-tech="${tech.id}" style="left:${pos.x}px;top:${pos.y}px" ${status !== 'available' ? 'disabled' : ''}>
+      return `<button class="tech-node tech-${status} ${tech.unique ? 'tech-unique' : ''}" type="button" data-tech="${tech.id}" style="left:${pos.x}px;top:${pos.y}px" ${status !== 'available' ? 'disabled' : ''}>
         <span class="tech-icon">${tech.icon}</span><span class="tech-copy"><strong>${escapeHtml(tech.name)}</strong><small>${escapeHtml(formatCost(tech.cost))}</small></span><span class="tech-state">${stateLabel}</span><span class="tech-description">${escapeHtml(tech.description)}</span>
       </button>`;
     }).join('');
     modal.innerHTML = `<div class="modal-backdrop" data-close-modal></div>
       <section class="tech-dialog" role="dialog" aria-modal="true" aria-labelledby="tech-title">
-        <header class="modal-header"><div><span class="eyebrow">THE PATH TO GREATNESS</span><h2 id="tech-title">Technology Tree</h2><p>Choose your kingdom’s next discovery. Follow the lines to unlock advanced knowledge.</p></div><button class="close-modal" type="button" aria-label="Close technology tree" data-close-modal>×</button></header>
-        <div class="tech-legend"><span><i class="legend-ready"></i> Available</span><span><i class="legend-researched"></i> Researched</span><span><i class="legend-locked"></i> Locked</span></div>
+        <header class="modal-header"><div><span class="eyebrow">${escapeHtml(state.tribe.name)} · TRIBAL KNOWLEDGE</span><h2 id="tech-title">Technology Tree</h2><p>Research shared discoveries and your six gold-highlighted tribal technologies.</p></div><button class="close-modal" type="button" aria-label="Close technology tree" data-close-modal>×</button></header>
+        <div class="tech-legend"><span><i class="legend-ready"></i> Available</span><span><i class="legend-researched"></i> Researched</span><span><i class="legend-locked"></i> Locked</span><span><i class="legend-unique"></i> ${escapeHtml(state.tribe.name)} unique</span></div>
         <div class="tech-viewport"><div class="tech-board">
-          <svg class="tech-lines" width="1035" height="500" viewBox="0 0 1035 500" aria-hidden="true">${lines}</svg>
+          <svg class="tech-lines" width="1035" height="660" viewBox="0 0 1035 660" aria-hidden="true">${lines}</svg>
           ${ages.map((age, index) => `<div class="age-column" style="left:${index * columnWidth}px"><span class="age-kicker">AGE 0${index + 1}</span><strong>${age}</strong><small>${index === state.ageIndex ? 'CURRENT AGE' : index < state.ageIndex ? 'UNLOCKED' : 'ADVANCE YOUR AGE'}</small></div>`).join('')}
           ${techCards}
         </div></div>
@@ -110,6 +115,98 @@ export function createUI(state, world) {
     });
   }
 
+  function renderTribePreview(tribe) {
+    return `<div class="tribe-colors"><i style="--swatch:${tribe.primary}"></i><i style="--swatch:${tribe.accent}"></i></div>
+      <div><strong>${escapeHtml(tribe.name)}</strong><small>${escapeHtml(tribe.uniqueUnit)} · ${escapeHtml(tribe.personality)}</small></div>
+      <div class="tribe-tech-preview">${getUniqueTechs(tribe.id).map((tech) => `<span>${escapeHtml(tech.name)}</span>`).join('')}</div>`;
+  }
+
+  function renderSetup() {
+    const selected = getTribe(document.querySelector('#setup-tribe')?.value ?? state.tribeId);
+    const size = Number(document.querySelector('#map-size')?.value ?? state.mapSize);
+    const aiCount = Number(document.querySelector('#ai-count')?.value ?? 2);
+    const fog = document.querySelector('#fog-mode')?.checked ?? state.fogEnabled;
+    setupModal.innerHTML = `<div class="modal-backdrop"></div>
+      <section class="setup-dialog" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <header class="modal-header"><div><span class="eyebrow">A NEW REALM AWAITS</span><h2 id="setup-title">New Game</h2><p>Choose your civilization, map, visibility, and rivals.</p></div></header>
+        <form id="setup-form" class="setup-content">
+          <label class="setup-field setup-tribe"><span>Playable tribe</span><select id="setup-tribe">${tribes.map((tribe) => `<option value="${tribe.id}" ${tribe.id === selected.id ? 'selected' : ''}>${tribe.name} · ${tribe.uniqueUnit}</option>`).join('')}</select></label>
+          <div class="tribe-preview" id="tribe-preview">${renderTribePreview(selected)}</div>
+          <label class="setup-field setup-map"><span>Map size <b id="map-size-label">${size} × ${size}</b></span><input id="map-size" type="range" min="12" max="25" value="${size}"></label>
+          <div class="setup-field setup-visibility"><span>Visibility</span><div class="visibility-options">
+            <label><input id="fog-mode" type="checkbox" ${fog ? 'checked' : ''}> Fog of War</label>
+            <small>Unexplored tiles stay hidden; friendly units and towns reveal nearby land.</small>
+          </div></div>
+          <label class="setup-field setup-rivals"><span>AI rivals</span><select id="ai-count">${[1, 2, 3].map((count) => `<option value="${count}" ${count === aiCount ? 'selected' : ''}>${count} ${count === 1 ? 'tribe' : 'tribes'}</option>`).join('')}</select><small>Rivals begin in distant map corners.</small></label>
+          <button class="turn-button setup-start" type="submit">Begin your campaign <span>↗</span></button>
+        </form>
+      </section>`;
+    const tribeSelect = setupModal.querySelector('#setup-tribe');
+    const sizeInput = setupModal.querySelector('#map-size');
+    tribeSelect.addEventListener('change', () => {
+      setupModal.querySelector('#tribe-preview').innerHTML = renderTribePreview(getTribe(tribeSelect.value));
+    });
+    sizeInput.addEventListener('input', () => { setupModal.querySelector('#map-size-label').textContent = `${sizeInput.value} × ${sizeInput.value}`; });
+    setupModal.querySelector('#setup-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      state.startNewGame({
+        tribeId: tribeSelect.value,
+        mapSize: sizeInput.value,
+        fog: setupModal.querySelector('#fog-mode').checked,
+        aiCount: setupModal.querySelector('#ai-count').value
+      });
+      setupModal.classList.add('hidden');
+      setupModal.setAttribute('aria-hidden', 'true');
+    });
+  }
+
+  function renderDiplomacy() {
+    if (diplomacyModal.classList.contains('hidden')) return;
+    const rivals = state.factions.filter((faction) => faction.ai);
+    diplomacyModal.innerHTML = `<div class="modal-backdrop" data-close-diplomacy></div>
+      <section class="diplomacy-dialog" role="dialog" aria-modal="true" aria-labelledby="diplomacy-title">
+        <header class="modal-header"><div><span class="eyebrow">THE COUNCIL OF NATIONS</span><h2 id="diplomacy-title">Diplomacy</h2><p>Relations last for at least five turns after a treaty is signed.</p></div><button class="close-modal" type="button" aria-label="Close diplomacy" data-close-diplomacy>×</button></header>
+        <div class="diplomacy-list">${rivals.map((rival) => {
+          const tribe = getTribe(rival.tribeId);
+          const relation = state.getRelation('blue', rival.id);
+          const power = state.militaryPower(rival.id);
+          const atWar = relation.status === 'war';
+          const treatyActive = relation.status === 'peace' && state.turn < relation.peaceUntilTurn;
+          return `<article class="diplomacy-card"><div class="diplomacy-tribe"><i style="--swatch:${tribe.primary}"></i><div><strong>${escapeHtml(tribe.name)}</strong><small>${escapeHtml(tribe.uniqueUnit)} · opinion ${relation.opinion}</small></div></div>
+            <span class="relation relation-${relation.status}">${relation.status}</span><span class="military-power">⚔ ${power}</span>
+            <div class="diplomacy-actions">${atWar
+              ? `<label class="tribute-field">Gold tribute <input type="number" min="0" max="50" step="5" value="0" data-tribute="${rival.id}"></label><button class="hud-button" data-offer-peace="${rival.id}">Offer Peace</button>`
+              : `<button class="hud-button" data-declare-war="${rival.id}" ${treatyActive ? 'disabled title="Peace treaty is active"' : ''}>Declare War</button>`}
+            </div></article>`;
+        }).join('')}</div>
+      </section>`;
+    diplomacyModal.querySelectorAll('[data-close-diplomacy]').forEach((button) => button.addEventListener('click', closeDiplomacy));
+    diplomacyModal.querySelectorAll('[data-declare-war]').forEach((button) => button.addEventListener('click', () => state.declareWar(button.dataset.declareWar)));
+    diplomacyModal.querySelectorAll('[data-offer-peace]').forEach((button) => button.addEventListener('click', () => {
+      const team = button.dataset.offerPeace;
+      state.offerPeace(team, diplomacyModal.querySelector(`[data-tribute="${team}"]`).value);
+    }));
+  }
+
+  function renderPeaceOffer() {
+    const offer = state.pendingPeaceOffer;
+    if (!offer) {
+      peaceModal.classList.add('hidden');
+      peaceModal.setAttribute('aria-hidden', 'true');
+      return;
+    }
+    const tribe = getTribe(state.getFaction(offer.team).tribeId);
+    peaceModal.innerHTML = `<div class="modal-backdrop"></div><section class="peace-dialog" role="dialog" aria-modal="true" aria-labelledby="peace-title">
+      <span class="peace-emblem">⚖</span><span class="eyebrow">A MESSENGER HAS ARRIVED</span><h2 id="peace-title">${escapeHtml(tribe.name)} proposes peace</h2>
+      <p>Their envoys offer <strong>${offer.tribute} gold</strong> for a treaty lasting at least five turns.</p>
+      <div class="peace-actions"><button class="hud-button" data-reject-peace>Reject and continue the war</button><button class="turn-button" data-accept-peace>Accept treaty</button></div>
+    </section>`;
+    peaceModal.classList.remove('hidden');
+    peaceModal.setAttribute('aria-hidden', 'false');
+    peaceModal.querySelector('[data-accept-peace]').addEventListener('click', () => state.resolvePeaceOffer(true));
+    peaceModal.querySelector('[data-reject-peace]').addEventListener('click', () => state.resolvePeaceOffer(false));
+  }
+
   function showToast(message) {
     toast.textContent = message;
     toast.classList.add('visible');
@@ -117,13 +214,16 @@ export function createUI(state, world) {
     toastTimer = window.setTimeout(() => toast.classList.remove('visible'), 2600);
   }
 
-  function update() {
+  function update(event = {}) {
     renderEconomy();
     turnNumber.textContent = String(state.turn).padStart(2, '0');
     ageName.textContent = state.age;
     document.querySelector('.age-track i').style.width = `${((state.ageIndex + 1) / ages.length) * 100}%`;
     renderActionBar();
+    if (event.type === 'new-game') world.rebuild();
     renderTree();
+    renderDiplomacy();
+    renderPeaceOffer();
     world.sync();
     if (state.status) showToast(state.status);
   }
@@ -141,13 +241,35 @@ export function createUI(state, world) {
     document.querySelector('#tech-button').focus();
   }
 
+  function openDiplomacy() {
+    diplomacyModal.classList.remove('hidden');
+    diplomacyModal.setAttribute('aria-hidden', 'false');
+    renderDiplomacy();
+    diplomacyModal.querySelector('.close-modal')?.focus();
+  }
+
+  function closeDiplomacy() {
+    diplomacyModal.classList.add('hidden');
+    diplomacyModal.setAttribute('aria-hidden', 'true');
+    document.querySelector('#diplomacy-button').focus();
+  }
+
+  function openSetup() {
+    setupModal.classList.remove('hidden');
+    setupModal.setAttribute('aria-hidden', 'false');
+    renderSetup();
+  }
+
   document.querySelector('#tech-button').addEventListener('click', openTechTree);
+  document.querySelector('#diplomacy-button').addEventListener('click', openDiplomacy);
+  document.querySelector('#new-game-button').addEventListener('click', openSetup);
   document.querySelector('#end-turn').addEventListener('click', () => {
     state.collectTurn();
     showToast(state.status);
   });
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !modal.classList.contains('hidden')) closeTechTree();
+    if (event.key === 'Escape' && !diplomacyModal.classList.contains('hidden')) closeDiplomacy();
   });
   const updateOrientation = () => {
     const isMobile = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -156,6 +278,7 @@ export function createUI(state, world) {
   window.addEventListener('resize', updateOrientation);
   updateOrientation();
   state.subscribe(update);
+  renderSetup();
   update();
   return { showToast, closeTechTree };
 }
