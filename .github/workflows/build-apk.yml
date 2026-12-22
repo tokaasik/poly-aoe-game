@@ -31,7 +31,7 @@ jobs:
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           path = "android/app/src/main/AndroidManifest.xml"
-          namespace = "http://schemas.android.com/apk/res/android"
+          namespace = "http://android.com"
           ET.register_namespace("android", namespace)
           tree = ET.parse(path)
           activity = tree.find(".//activity")
