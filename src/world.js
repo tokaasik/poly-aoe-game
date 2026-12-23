@@ -13,8 +13,8 @@ export class GameWorld {
     this.state = state;
     this.assets = assets;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#38bdf8');
-    this.scene.fog = new THREE.Fog('#7dd3fc', 24, 56);
+    this.scene.background = new THREE.Color('#60a5fa');
+    this.scene.fog = new THREE.Fog('#bfdbfe', 24, 56);
     this.center = (state.mapSize - 1) / 2;
     const initialFrustum = state.mapSize * 0.8;
     this.camera = new THREE.OrthographicCamera(-initialFrustum, initialFrustum, initialFrustum / 2, -initialFrustum / 2, 0.1, 100);
@@ -29,7 +29,7 @@ export class GameWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.25;
     this.renderer.domElement.setAttribute('aria-label', 'Isometric strategy game map');
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
@@ -57,8 +57,8 @@ export class GameWorld {
   }
 
   buildLighting() {
-    this.scene.add(new THREE.HemisphereLight(0xd9f1ff, 0x72935c, 1.9));
-    const sun = new THREE.DirectionalLight(0xffe4bd, 2.7);
+    this.scene.add(new THREE.HemisphereLight(0xe8f7ff, 0x8eb45b, 2.4));
+    const sun = new THREE.DirectionalLight(0xffedc2, 3.2);
     sun.position.set(-8, 18, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -75,19 +75,64 @@ export class GameWorld {
   }
 
   buildGround() {
+    const terrainColors = {
+      water: '#22d3ee',
+      grass: '#4ade80',
+      forest: '#43c76b',
+      berry: '#86c65b'
+    };
     for (const tile of this.state.grid.flat()) {
       const group = new THREE.Group();
       group.position.set(tile.x - this.center, 0, tile.z - this.center);
       group.userData.tile = { x: tile.x, z: tile.z };
-      group.add(this.cloneAsset(`tiles/${tile.type}`));
+      const ground = this.cloneAsset(`tiles/${tile.type === 'mountain' ? 'grass' : tile.type}`);
+      const terrainColor = terrainColors[tile.type];
+      if (terrainColor) {
+        ground.traverse((part) => {
+          if (!part.isMesh) return;
+          const materials = Array.isArray(part.material) ? part.material : [part.material];
+          materials.forEach((material) => material.color.set(terrainColor));
+        });
+      }
+      group.add(ground);
       if (tile.type === 'forest') {
-        const trees = this.cloneAsset('props/forest');
-        trees.position.y = 0.28;
-        group.add(trees);
+        for (const [index, path] of ['props/tree_oak', 'props/tree_pineTallA'].entries()) {
+          const tree = this.cloneAsset(path);
+          tree.position.set(index === 0 ? -0.2 : 0.2, 0, index === 0 ? -0.12 : 0.16);
+          tree.rotation.y = ((tile.x * 7 + tile.z * 11 + index * 13) % 6) * Math.PI / 3;
+          group.add(tree);
+        }
+        if ((tile.x * 3 + tile.z * 5) % 3 === 0) {
+          const bush = this.cloneAsset('props/plant_bush');
+          bush.position.set(0.22, 0, -0.24);
+          group.add(bush);
+        }
       } else if (tile.type === 'berry') {
-        const bushes = this.cloneAsset('props/orchard');
-        bushes.position.y = 0.28;
+        const bushes = this.cloneAsset('props/plant_bushLarge');
+        bushes.position.set(0, 0, 0);
         group.add(bushes);
+        const flower = this.cloneAsset('props/flower_redA');
+        flower.position.set(-0.28, 0, 0.2);
+        group.add(flower);
+      } else if (tile.type === 'mountain') {
+        const peak = this.cloneAsset('props/cliff_large_rock');
+        group.add(peak);
+        const peakTop = this.cloneAsset('props/cliff_top_rock');
+        peakTop.position.y = 0.28;
+        group.add(peakTop);
+        const rock = this.cloneAsset('props/rock_largeA');
+        rock.position.set(0.26, 0, 0.22);
+        rock.rotation.y = (tile.x + tile.z) * 0.7;
+        group.add(rock);
+      } else if ((tile.x * 5 + tile.z * 3) % 11 === 0) {
+        const flowerNames = ['props/flower_yellowA', 'props/flower_purpleA', 'props/flower_redA'];
+        const flower = this.cloneAsset(flowerNames[(tile.x + tile.z) % flowerNames.length]);
+        flower.position.set(0.18, 0, -0.18);
+        group.add(flower);
+      } else if ((tile.x * 7 + tile.z * 2) % 17 === 0) {
+        const rock = this.cloneAsset('props/rock_smallA');
+        rock.position.set(-0.18, 0, 0.18);
+        group.add(rock);
       }
       this.mapGroup.add(group);
       this.sceneObjects.set(`${tile.x},${tile.z}`, group);

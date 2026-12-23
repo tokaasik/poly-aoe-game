@@ -3,20 +3,20 @@ import { getTribe, tribes } from './tribes.js';
 
 const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const costs = {
-  farm: { food: 15, wood: 10 },
-  lumber: { food: 10, wood: 15 },
-  mine: { food: 15, wood: 10 },
-  watchtower: { wood: 20, stone: 15 },
-  villager: { food: 30 },
-  warrior: { food: 25, gold: 10 },
-  archer: { food: 20, wood: 15 },
-  crossbowman: { wood: 45, gold: 25 },
-  knight: { food: 40, gold: 30 },
-  trebuchet: { wood: 60, gold: 55 },
-  unique: { food: 50, gold: 45 }
+  farm: { materials: 20 },
+  lumber: { materials: 20 },
+  mine: { materials: 20 },
+  watchtower: { materials: 30 },
+  villager: { stars: 25 },
+  warrior: { stars: 28 },
+  archer: { stars: 27 },
+  crossbowman: { stars: 35 },
+  knight: { stars: 42 },
+  trebuchet: { stars: 50 },
+  unique: { stars: 45 }
 };
 const terrainName = { water: 'Shallow Water', grass: 'Grassland', forest: 'Forest', mountain: 'Mountain', berry: 'Berry Grove' };
-const resourceKeys = ['food', 'wood', 'gold', 'stone'];
+const resourceKeys = ['stars', 'materials'];
 
 function createTile(x, z, size) {
   const edge = x === 0 || z === 0 || x === size - 1 || z === size - 1;
@@ -54,13 +54,13 @@ export class GameState {
         id: `rival-${index + 1}`,
         tribeId: rivalTribes[(index * 3 + tribes.findIndex((tribe) => tribe.id === this.tribeId)) % rivalTribes.length].id,
         ai: true,
-        resources: { food: 65, wood: 50, gold: 35, stone: 25 },
+        resources: { stars: 100, materials: 80 },
         researched: new Set(),
         ageIndex: 0,
         home: rivalSlots[index]
       });
     }
-    this.resources = { food: 90, wood: 70, gold: 45, stone: 35 };
+    this.resources = { stars: 120, materials: 100 };
     this.population = { current: 2, max: 8 };
     this.ageIndex = 0;
     this.turn = 1;
@@ -267,15 +267,15 @@ export class GameState {
     }
     if (tile.building?.type === 'town' && tile.building.team === 'blue') {
       const actions = [
-        { id: 'villager', label: 'Train Villager', detail: '30 food · grows population', cost: costs.villager, enabled: this.canAfford(costs.villager) && this.population.current < this.population.max },
-        { id: 'warrior', label: 'Train Militia', detail: '25 food · 10 gold', cost: costs.warrior, enabled: this.canAfford(costs.warrior) },
-        { id: 'archer', label: 'Train Archer', detail: '20 food · 15 wood', cost: costs.archer, enabled: this.canAfford(costs.archer) },
-        { id: 'advance', label: 'Advance Age', detail: this.ageIndex < 3 ? '40 food · 30 gold · 2 technologies' : 'Highest age reached', enabled: canAdvanceAge(this) }
+        { id: 'villager', label: 'Train Villager', detail: '25 Stars · grows population', cost: costs.villager, enabled: this.canAfford(costs.villager) && this.population.current < this.population.max },
+        { id: 'warrior', label: 'Train Militia', detail: '28 Stars', cost: costs.warrior, enabled: this.canAfford(costs.warrior) },
+        { id: 'archer', label: 'Train Archer', detail: '27 Stars', cost: costs.archer, enabled: this.canAfford(costs.archer) },
+        { id: 'advance', label: 'Advance Age', detail: this.ageIndex < 3 ? '60 Stars · 2 technologies' : 'Highest age reached', enabled: canAdvanceAge(this) }
       ];
-      if (this.researched.has('knight-training')) actions.push({ id: 'knight', label: 'Train Knight', detail: '40 food · 30 gold', cost: costs.knight, enabled: this.canAfford(costs.knight) });
-      if (this.researched.has('crossbowman')) actions.push({ id: 'crossbowman', label: 'Train Crossbowman', detail: '45 wood · 25 gold', cost: costs.crossbowman, enabled: this.canAfford(costs.crossbowman) });
-      if (this.researched.has('trebuchet')) actions.push({ id: 'trebuchet', label: 'Train Trebuchet', detail: '60 wood · 55 gold', cost: costs.trebuchet, enabled: this.canAfford(costs.trebuchet) });
-      if (this.researched.has(`${this.tribeId}-6`)) actions.push({ id: 'unique', label: `Train ${this.tribe.uniqueUnit}`, detail: '50 food · 45 gold · tribal champion', cost: costs.unique, enabled: this.canAfford(costs.unique) });
+      if (this.researched.has('knight-training')) actions.push({ id: 'knight', label: 'Train Knight', detail: '42 Stars', cost: costs.knight, enabled: this.canAfford(costs.knight) });
+      if (this.researched.has('crossbowman')) actions.push({ id: 'crossbowman', label: 'Train Crossbowman', detail: '35 Stars', cost: costs.crossbowman, enabled: this.canAfford(costs.crossbowman) });
+      if (this.researched.has('trebuchet')) actions.push({ id: 'trebuchet', label: 'Train Trebuchet', detail: '50 Stars', cost: costs.trebuchet, enabled: this.canAfford(costs.trebuchet) });
+      if (this.researched.has(`${this.tribeId}-6`)) actions.push({ id: 'unique', label: `Train ${this.tribe.uniqueUnit}`, detail: '45 Stars · tribal champion', cost: costs.unique, enabled: this.canAfford(costs.unique) });
       return actions;
     }
     if (tile.building) return [];
@@ -284,10 +284,10 @@ export class GameState {
 
   buildOptions(tile) {
     const options = [];
-    if (tile.type === 'grass' || tile.type === 'berry') options.push({ id: 'farm', label: 'Build Farm', detail: '15 food · 10 wood', cost: costs.farm, enabled: this.canAfford(costs.farm) });
-    if (tile.type === 'forest') options.push({ id: 'lumber', label: 'Build Lumber Camp', detail: '10 food · 15 wood', cost: costs.lumber, enabled: this.canAfford(costs.lumber) });
-    if (tile.type === 'mountain') options.push({ id: 'mine', label: 'Build Mine', detail: '15 food · 10 wood', cost: costs.mine, enabled: this.canAfford(costs.mine) });
-    if (this.researched.has('guard-tower') && tile.type !== 'water') options.push({ id: 'watchtower', label: 'Build Watchtower', detail: '20 wood · 15 stone', cost: costs.watchtower, enabled: this.canAfford(costs.watchtower) });
+    if (tile.type === 'grass' || tile.type === 'berry') options.push({ id: 'farm', label: 'Build Farm', detail: '20 Materials', cost: costs.farm, enabled: this.canAfford(costs.farm) });
+    if (tile.type === 'forest') options.push({ id: 'lumber', label: 'Build Lumber Camp', detail: '20 Materials', cost: costs.lumber, enabled: this.canAfford(costs.lumber) });
+    if (tile.type === 'mountain') options.push({ id: 'mine', label: 'Build Mine', detail: '20 Materials', cost: costs.mine, enabled: this.canAfford(costs.mine) });
+    if (this.researched.has('guard-tower') && tile.type !== 'water') options.push({ id: 'watchtower', label: 'Build Watchtower', detail: '30 Materials', cost: costs.watchtower, enabled: this.canAfford(costs.watchtower) });
     return options;
   }
 
@@ -297,8 +297,8 @@ export class GameState {
     if (id === 'move' || id === 'attack') {
       this.status = id === 'move' ? 'Select a highlighted tile to move your unit.' : 'Select a highlighted enemy tile to attack.';
     } else if (id === 'advance') {
-      if (!canAdvanceAge(this)) return this.fail('Research two technologies and gather 40 food and 30 gold first.');
-      this.spend({ food: 40, gold: 30 });
+      if (!canAdvanceAge(this)) return this.fail('Research two technologies and gather 60 Stars first.');
+      this.spend({ stars: 60 });
       this.ageIndex += 1;
       this.status = `Your kingdom enters the ${this.age}.`;
     } else if (['farm', 'lumber', 'mine', 'watchtower'].includes(id)) {
@@ -308,7 +308,7 @@ export class GameState {
       if (id === 'watchtower' && !this.researched.has('guard-tower')) return this.fail('Research Guard Tower to unlock watchtowers.');
       if (!this.spend(costs[id])) return this.fail('Not enough resources.');
       tile.building = { type: id, team: 'blue' };
-      this.status = `${this.label(id)} built. It will produce resources each turn.`;
+      this.status = `${this.label(id)} built. Your settlements produce Stars and Materials each turn.`;
     } else if (['villager', 'warrior', 'archer', 'crossbowman', 'knight', 'trebuchet', 'unique'].includes(id)) {
       if (!tile || tile.building?.type !== 'town' || tile.building.team !== 'blue') return this.fail('Select your Town Center to train units.');
       if (id === 'knight' && !this.researched.has('knight-training')) return this.fail('Research Knight Training first.');
@@ -395,7 +395,7 @@ export class GameState {
     this.damageEvents.push({ x: target.x, z: target.z, amount: damage, id: this.nextDamageId++ });
     if (target.hp <= 0) {
       this.units = this.units.filter((unit) => unit !== target);
-      if (target.team !== 'blue') this.resources.gold += 5;
+      if (target.team !== 'blue') this.resources.stars += 5;
     }
     this.status = `Your ${this.label(attacker.type)} deals ${damage} damage.`;
     this.notify('combat');
@@ -437,31 +437,28 @@ export class GameState {
   collectFactionYields(team) {
     const faction = this.getFaction(team);
     const researched = this.researchFor(team);
-    const yields = { food: 0, wood: 0, gold: 0, stone: 0 };
+    const yields = { stars: 0, materials: 0 };
     this.grid.flat().forEach((tile) => {
       if (tile.building?.team !== team) return;
       const type = tile.building.type;
-      if (type === 'farm') yields.food += 2 + Number(researched.has('horse-collar')) + 2 * Number(researched.has('heavy-plow')) + 2 * Number(researched.has('crop-rotation'));
-      if (type === 'lumber') yields.wood += 2 + Number(researched.has('double-bit-axe'));
+      if (type === 'farm') yields.materials += 2 + Number(researched.has('horse-collar')) + 2 * Number(researched.has('heavy-plow')) + 2 * Number(researched.has('crop-rotation'));
+      if (type === 'lumber') yields.materials += 2 + Number(researched.has('double-bit-axe'));
       if (type === 'mine') {
-        yields.gold += 1 + Number(researched.has('gold-mining'));
-        yields.stone += 1 + Number(researched.has('stone-mining'));
+        yields.stars += 1 + Number(researched.has('gold-mining'));
+        yields.materials += 1 + Number(researched.has('stone-mining'));
       }
       if (type === 'town') {
-        yields.food += 1;
-        if (researched.has('guilds')) yields.gold += 2;
-        if (researched.has('fortified-walls')) yields.stone += 1;
+        yields.stars += 1;
+        if (researched.has('guilds')) yields.stars += 2;
+        if (researched.has('fortified-walls')) yields.materials += 1;
       }
       if (researched.has('architecture')) {
-        if (type === 'farm') yields.food += 1;
-        if (type === 'lumber') yields.wood += 1;
-        if (type === 'mine') { yields.gold += 1; yields.stone += 1; }
-        if (type === 'watchtower') yields.gold += 1;
+        if (['farm', 'lumber', 'mine', 'watchtower'].includes(type)) yields.materials += 1;
+        if (type === 'mine' || type === 'watchtower') yields.stars += 1;
       }
       const uniqueYield = this.tribeTechEffect({ team }, 'yield');
-      if (type === 'town') yields.food += uniqueYield.food ?? 0;
-      if (type === 'lumber') yields.wood += uniqueYield.wood ?? 0;
-      if (type === 'town') yields.gold += uniqueYield.gold ?? 0;
+      if (type === 'town') yields.stars += uniqueYield.stars ?? 0;
+      if (type === 'lumber') yields.materials += uniqueYield.materials ?? 0;
     });
     if (researched.has('wheelbarrow')) Object.keys(yields).forEach((key) => { if (yields[key]) yields[key] += 1; });
     const resources = faction.ai ? faction.resources : this.resources;
@@ -481,8 +478,8 @@ export class GameState {
     const relation = this.getRelation('blue', team);
     const amount = Math.max(0, Math.min(50, Number(tribute) || 0));
     if (!faction?.ai || relation.status !== 'war') return this.fail('Peace can only be offered to a rival at war.');
-    if (!this.spend({ gold: amount })) return this.fail('You do not have enough gold for that tribute.');
-    faction.resources.gold += amount;
+    if (!this.spend({ stars: amount })) return this.fail('You do not have enough Stars for that tribute.');
+    faction.resources.stars += amount;
     this.setRelation('blue', team, 'peace', relation.opinion + 15, this.turn + 5);
     this.status = `${this.tribeFor(team).name} accepts your peace offer.`;
     this.notify('diplomacy');
@@ -494,8 +491,8 @@ export class GameState {
     const relation = this.getRelation('blue', offer.team);
     if (accept) {
       this.setRelation('blue', offer.team, 'peace', relation.opinion + 20, this.turn + 5);
-      this.resources.gold += offer.tribute;
-      this.status = `Peace with ${this.tribeFor(offer.team).name}; received ${offer.tribute} gold.`;
+      this.resources.stars += offer.tribute;
+      this.status = `Peace with ${this.tribeFor(offer.team).name}; received ${offer.tribute} Stars.`;
     } else {
       this.setRelation('blue', offer.team, 'war', relation.opinion - 15);
       this.getRelation('blue', offer.team).lastOfferTurn = this.turn;
@@ -514,13 +511,13 @@ export class GameState {
     }
     if (this.pendingPeaceOffer) {
       const tribe = this.tribeFor(this.pendingPeaceOffer.team);
-      this.status = `${tribe.name} proposes peace and offers ${this.pendingPeaceOffer.tribute} gold.`;
+      this.status = `${tribe.name} proposes peace and offers ${this.pendingPeaceOffer.tribute} Stars.`;
       this.notify('peace-offer');
       return;
     }
     this.resolveTowerAttacks();
     this.updateVisibility();
-    this.status = `Turn ${this.turn}: your settlements produced resources.`;
+    this.status = `Turn ${this.turn}: your settlements produced Stars and Materials.`;
     this.notify('turn');
   }
 
@@ -539,7 +536,7 @@ export class GameState {
     }
     if (relation.status === 'war' && !rejectedThisTurn
       && (outnumbered || losing || tribe.personality === 'diplomat' || tribe.personality === 'peaceful')) {
-      this.pendingPeaceOffer = { team: faction.id, tribute: Math.min(15, faction.resources.gold), turn: this.turn };
+      this.pendingPeaceOffer = { team: faction.id, tribute: Math.min(15, faction.resources.stars), turn: this.turn };
       this.aiTurnQueue.unshift(faction.id);
       return;
     }
@@ -572,8 +569,7 @@ export class GameState {
     if (faction.ageIndex < 3) {
       const state = { ageIndex: faction.ageIndex, researched: faction.researched, resources: faction.resources };
       if (canAdvanceAge(state)) {
-        faction.resources.food -= 40;
-        faction.resources.gold -= 30;
+        faction.resources.stars -= 60;
         faction.ageIndex += 1;
       }
     }
@@ -583,9 +579,9 @@ export class GameState {
     const worker = this.units.find((unit) => unit.team === faction.id && unit.type === 'villager');
     if (!worker) return;
     const choices = [
-      ['farm', ['grass', 'berry'], { food: 15, wood: 10 }],
-      ['lumber', ['forest'], { food: 10, wood: 15 }],
-      ['mine', ['mountain'], { food: 15, wood: 10 }]
+      ['farm', ['grass', 'berry'], costs.farm],
+      ['lumber', ['forest'], costs.lumber],
+      ['mine', ['mountain'], costs.mine]
     ];
     for (const [type, terrain, cost] of choices) {
       if (!Object.entries(cost).every(([key, value]) => faction.resources[key] >= value)) continue;
@@ -668,7 +664,7 @@ export class GameState {
     this.damageEvents.push({ x: target.x, z: target.z, amount: damage, id: this.nextDamageId++ });
     if (target.hp <= 0) {
       this.units = this.units.filter((unit) => unit !== target);
-      if (target.team === 'blue') this.resources.gold += 5;
+      if (target.team === 'blue') this.resources.stars += 5;
     }
   }
 
