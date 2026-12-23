@@ -57,8 +57,8 @@ export class GameWorld {
   }
 
   buildLighting() {
-    this.scene.add(new THREE.HemisphereLight(0xe8f7ff, 0x8eb45b, 2.4));
-    const sun = new THREE.DirectionalLight(0xffedc2, 3.2);
+    this.scene.add(new THREE.HemisphereLight('#93c5fd', '#4ade80', 1.8));
+    const sun = new THREE.DirectionalLight('#fffbeb', 2.2);
     sun.position.set(-8, 18, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -79,37 +79,64 @@ export class GameWorld {
       const group = new THREE.Group();
       group.position.set(tile.x - this.center, 0, tile.z - this.center);
       group.userData.tile = { x: tile.x, z: tile.z };
-      const ground = this.cloneAsset(`tiles/${tile.type === 'mountain' ? 'grass' : tile.type}`);
-      group.add(ground);
-      if (tile.type === 'forest') {
-        const treeCount = 2 + Math.floor(tileRandom(tile, 0) * 2);
-        const positions = [[-0.22, -0.14], [0.22, -0.14], [0, 0.24]];
-        for (let index = 0; index < treeCount; index += 1) {
-          const path = (index + Math.floor(tileRandom(tile, 1) * 2)) % 2 === 0
-            ? 'props/tree_oak'
-            : 'props/tree_pineTallA';
-          const tree = this.cloneAsset(path);
-          tree.position.set(...positions[index]);
-          tree.rotation.y = tileRandom(tile, index + 2) * Math.PI * 2;
-          tree.scale.multiplyScalar(0.85 + tileRandom(tile, index + 5) * 0.3);
-          group.add(tree);
-        }
-      } else if (tile.type === 'berry') {
-        const stump = this.cloneAsset('props/stump_old');
-        stump.position.set(-0.16, 0, -0.12);
-        group.add(stump);
-        const log = this.cloneAsset('props/log');
-        log.position.set(0.18, 0, 0.16);
-        log.rotation.y = tileRandom(tile, 8) * Math.PI * 2;
-        group.add(log);
-      } else if (tile.type === 'mountain') {
-        const rock = this.cloneAsset('props/rock_largeA');
-        rock.rotation.y = tileRandom(tile, 9) * Math.PI * 2;
-        group.add(rock);
-      }
+      this.addTerrain(group, tile);
       this.mapGroup.add(group);
       this.sceneObjects.set(`${tile.x},${tile.z}`, group);
     }
+  }
+
+  addTerrain(group, tile) {
+    group.userData.terrainType = tile.type;
+    const base = this.cloneAsset('props/platform_grass');
+    tintModel(base, '#15803d');
+    base.scale.multiplyScalar(1.04);
+    group.add(base);
+    const water = ['water', 'fish'].includes(tile.type);
+    const beach = !water && this.state.neighbors(tile.x, tile.z).some((neighbor) => ['water', 'fish'].includes(neighbor.type));
+    const ground = beach ? this.cloneAsset('props/platform_beach') : this.cloneAsset(`tiles/${water ? 'water' : 'grass'}`);
+    tintModel(ground, water ? '#06b6d4' : beach ? '#fde047' : tile.type === 'forest' ? '#22c55e' : '#4ade80');
+    ground.position.y = 0.08;
+    ground.scale.multiplyScalar(0.9);
+    group.add(ground);
+    if (tile.type === 'forest') {
+      const treeCount = 2 + Math.floor(tileRandom(tile, 0) * 2);
+      const positions = [[-0.22, -0.14], [0.22, -0.14], [0, 0.24]];
+      for (let index = 0; index < treeCount; index += 1) {
+        const path = (index + Math.floor(tileRandom(tile, 1) * 2)) % 2 === 0
+          ? 'props/tree_oak'
+          : 'props/tree_pineTallA';
+        const tree = this.cloneAsset(path);
+        tree.position.set(...positions[index]);
+        tree.rotation.y = tileRandom(tile, index + 2) * Math.PI * 2;
+        tree.scale.multiplyScalar(0.85 + tileRandom(tile, index + 5) * 0.3);
+        group.add(tree);
+      }
+    } else if (tile.type === 'fruit') {
+      group.add(this.cloneAsset('props/orchard'));
+    } else if (tile.type === 'game') {
+      const stump = this.cloneAsset('props/stump_old');
+      stump.position.set(-0.16, 0, -0.12);
+      group.add(stump);
+      const log = this.cloneAsset('props/log');
+      log.position.set(0.18, 0, 0.16);
+      log.rotation.y = tileRandom(tile, 8) * Math.PI * 2;
+      group.add(log);
+    } else if (tile.type === 'crops') {
+      group.add(this.cloneAsset('props/crops_wheatStageA'));
+    } else if (tile.type === 'ore') {
+      const rock = this.cloneAsset('props/rock_smallA');
+      rock.rotation.y = tileRandom(tile, 9) * Math.PI * 2;
+      group.add(rock);
+    } else if (tile.type === 'mountain') {
+      for (const [index, path] of ['props/rock_largeA', 'props/stone_tallA', 'props/rock_tallA'].entries()) {
+        const peak = this.cloneAsset(path);
+        peak.position.set((index - 1) * 0.2, 0, index % 2 ? -0.08 : 0.1);
+        peak.rotation.y = tileRandom(tile, index + 9) * Math.PI * 2;
+        peak.scale.multiplyScalar(index === 0 ? 0.92 : 0.66);
+        group.add(peak);
+      }
+    }
+    group.children.forEach((child) => { child.userData.terrainLayer = true; });
   }
 
   rebuild() {
@@ -144,16 +171,28 @@ export class GameWorld {
       if (this.state.isVisible(tile.x, tile.z)) continue;
       const fog = new THREE.Group();
       fog.userData.fogGroup = true;
-      const cloudBase = tile.type === 'mountain' ? 1.38 : 0.82;
+      const cloudBase = tile.type === 'mountain' || tile.type === 'ore' ? 1.38 : 0.82;
       fog.position.set(tile.x - this.center, cloudBase, tile.z - this.center);
-      fog.add(this.cloneAsset('props/fog'));
+      for (let index = 0; index < 3; index += 1) {
+        const cloud = this.cloneAsset('props/fog');
+        cloud.position.set((index - 1) * 0.16, index % 2 ? 0.04 : 0, index === 1 ? 0.08 : -0.06);
+        cloud.scale.multiplyScalar(0.62 + tileRandom(tile, index + 22) * 0.16);
+        fog.add(cloud);
+      }
+      fog.traverse((part) => { part.userData.tile = { x: tile.x, z: tile.z }; });
       this.mapGroup.add(fog);
     }
   }
 
   makeBuilding(type, team = 'blue') {
     const tribe = getTribe(this.state.getFaction(team)?.tribeId ?? this.state.tribeId);
-    const building = this.cloneAsset(`buildings/${type}`, tribe.primary);
+    if (type === 'road') {
+      const road = this.cloneAsset('props/ground_pathTile');
+      road.userData.dynamicBuilding = true;
+      return road;
+    }
+    const modelType = ({ sawmill: 'lumber', forge: 'mine', customs: 'town', port: 'town', temple: 'town', road: 'farm', windmill: 'farm' })[type] ?? type;
+    const building = this.cloneAsset(`buildings/${modelType}`, tribe.primary);
     building.userData.dynamicBuilding = true;
     building.visible = true;
     return building;
@@ -161,7 +200,11 @@ export class GameWorld {
 
   makeUnit(unit) {
     const tribe = getTribe(unit.tribeId);
-    const assetId = unit.type.toLowerCase().replaceAll(' ', '-');
+    const assetId = ({
+      explorer: 'villager',
+      rider: 'knight', defender: 'warrior', swordsman: 'warrior', catapult: 'trebuchet', giant: 'warrior',
+      raft: 'war-canoe', scoutship: 'war-canoe', bomber: 'war-canoe', battleship: 'war-canoe'
+    })[unit.type] ?? unit.type.toLowerCase().replaceAll(' ', '-');
     const model = this.cloneAsset(`units/${assetId}`, tribe.primary);
     model.userData.unit = unit.id;
     return model;
@@ -171,6 +214,15 @@ export class GameWorld {
     for (const [key, group] of this.sceneObjects) {
       const [x, z] = key.split(',').map(Number);
       const tile = this.state.getTile(x, z);
+      if (group.userData.terrainType !== tile.type) {
+        for (const child of [...group.children]) {
+          if (child.userData.terrainLayer) {
+            group.remove(child);
+            clearGroup(child);
+          }
+        }
+        this.addTerrain(group, tile);
+      }
       for (const child of [...group.children]) {
         if (child.userData.dynamicBuilding) {
           group.remove(child);
@@ -179,7 +231,7 @@ export class GameWorld {
       }
       if (tile.building) {
         const building = this.makeBuilding(tile.building.type, tile.building.team);
-        building.position.y = tile.type === 'mountain' ? 0.35 : 0;
+        building.position.y = tile.type === 'mountain' || tile.type === 'ore' ? 0.35 : 0;
         building.visible = this.state.isVisible(x, z) || tile.building.team === 'blue';
         group.add(building);
       }
@@ -222,17 +274,17 @@ export class GameWorld {
       if (tile.building?.type !== 'town' || (!this.state.isVisible(tile.x, tile.z) && tile.building.team !== 'blue')) continue;
       const faction = this.state.getFaction(tile.building.team);
       const tribe = getTribe(faction?.tribeId ?? this.state.tribeId);
-      const residents = this.state.units.filter((unit) => unit.team === tile.building.team).length;
-      const capacity = tile.building.team === 'blue' ? this.state.population.max : 8;
       const badge = document.createElement('div');
       badge.className = 'world-badge city-badge';
-      badge.innerHTML = '<strong class="badge-name"></strong><span class="badge-level">★ 1</span><span class="badge-population"></span>';
-      badge.querySelector('.badge-name').textContent = `${tribe.name} Keep`;
+      badge.innerHTML = '<strong class="badge-name"></strong><span class="badge-level"></span><span class="badge-population"></span>';
+      badge.querySelector('.badge-name').textContent = `${tribe.name} City`;
+      badge.querySelector('.badge-level').textContent = `Lvl ${tile.building.level}`;
       const population = badge.querySelector('.badge-population');
-      population.setAttribute('aria-label', `Population ${residents} of ${capacity}`);
-      for (let segment = 0; segment < 4; segment += 1) {
+      const pipCount = tile.building.level + 1;
+      population.setAttribute('aria-label', `City population ${tile.building.pips} of ${pipCount}`);
+      for (let segment = 0; segment < pipCount; segment += 1) {
         const bar = document.createElement('i');
-        bar.className = segment < Math.ceil(residents / Math.max(1, capacity / 4)) ? 'filled' : '';
+        bar.className = segment < tile.building.pips ? 'filled' : '';
         population.appendChild(bar);
       }
       this.worldBadgeLayer.appendChild(badge);
@@ -245,13 +297,23 @@ export class GameWorld {
       if (!model.userData.dynamicUnit) continue;
       const unit = this.state.units.find((candidate) => candidate.id === model.userData.unit);
       if (!unit) continue;
+      const selected = this.state.getUnitAt(this.state.selected.x, this.state.selected.z);
+      const attackable = selected?.team === 'blue'
+        && this.state.validAttacks().some((position) => position.x === unit.x && position.z === unit.z);
       const badge = document.createElement('div');
       const spent = unit.moved || unit.attacked;
       badge.className = `world-badge unit-badge ${spent ? 'unit-spent' : 'unit-ready'}`;
-      badge.innerHTML = '<span class="unit-hp"></span><span class="unit-status"></span>';
+      badge.innerHTML = '<span class="unit-hp"></span><span class="unit-status"></span><span class="unit-preview"></span>';
       badge.querySelector('.unit-hp').textContent = `${unit.hp}/${unit.maxHp}`;
-      badge.querySelector('.unit-status').textContent = spent ? 'Spent' : 'Ready';
-      badge.title = `${unit.hp} of ${unit.maxHp} HP`;
+      badge.querySelector('.unit-status').textContent = unit.penaltyTurns ? 'Treaty penalty' : spent ? 'Spent' : 'Ready';
+      if (attackable) {
+        const preview = this.state.damagePreview(selected, unit);
+        badge.querySelector('.unit-preview').textContent = `−${preview.dealt} · −${preview.retaliation}`;
+        badge.title = `Damage preview: deal ${preview.dealt}, receive ${preview.retaliation}`;
+      } else {
+        badge.querySelector('.unit-preview').remove();
+        badge.title = `${unit.hp} of ${unit.maxHp} HP`;
+      }
       this.worldBadgeLayer.appendChild(badge);
       this.worldBadges.set(`unit:${unit.id}`, {
         element: badge,
@@ -286,6 +348,7 @@ export class GameWorld {
     const selectedTile = this.state.getTile(x, z);
     if (selectedTile) {
       const frame = this.cloneAsset('effects/selection', '#ffe59a');
+      tintModel(frame, '#fef08a');
       frame.position.set(x - this.center, selectedTile.type === 'mountain' ? 0.88 : 0.31, z - this.center);
       this.highlightGroup.add(frame);
     }
@@ -293,6 +356,7 @@ export class GameWorld {
       const tile = this.state.getTile(pos.x, pos.z);
       if (!tile || !this.state.isVisible(pos.x, pos.z)) return;
       const highlight = this.cloneAsset(`effects/${kind}`);
+      tintModel(highlight, kind === 'move' ? '#22d3ee' : '#ef4444');
       highlight.position.set(pos.x - this.center, tile.type === 'mountain' ? 0.88 : 0.31, pos.z - this.center);
       this.highlightGroup.add(highlight);
     };
@@ -405,4 +469,15 @@ export { terrainName };
 function tileRandom(tile, seed) {
   const value = Math.sin((tile.x + 1) * 127.1 + (tile.z + 1) * 311.7 + seed * 74.7) * 43758.5453;
   return value - Math.floor(value);
+}
+
+function tintModel(model, color) {
+  const tint = new THREE.Color(color);
+  model.traverse((part) => {
+    if (!part.isMesh) return;
+    const materials = Array.isArray(part.material) ? part.material : [part.material];
+    materials.forEach((material) => {
+      if (material.color) material.color.copy(tint);
+    });
+  });
 }
