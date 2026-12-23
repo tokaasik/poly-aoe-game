@@ -16,7 +16,9 @@ const uiIcon = (name) => {
   const paths = {
     swords: '<path d="m5 4 14 14M7 3l3 3-4 4-3-3Zm10 10 4 4-4 4-4-4Z"/><path d="m19 4-8 8"/>',
     peace: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18m0-9-6.4-6.4M12 12l6.4 6.4"/>',
-    age: '<path d="M4 19h16M6 16l6-11 6 11M9 12h6"/>'
+    age: '<path d="M4 19h16M6 16l6-11 6 11M9 12h6"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    turn: '<path d="M4 12h15m-6-6 6 6-6 6"/>'
   };
   return `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
 };
@@ -34,6 +36,7 @@ export function createUI(state, world) {
   const turnNumber = document.querySelector('#turn-number');
   const ageName = document.querySelector('#age-name');
   const actionBar = document.querySelector('#bottom-hud');
+  const topPopulation = document.querySelector('#top-population');
   const toast = document.querySelector('#toast');
   const modal = document.querySelector('#tech-modal');
   const setupModal = document.querySelector('#setup-modal');
@@ -42,17 +45,59 @@ export function createUI(state, world) {
   const rotateWarning = document.querySelector('#rotate-warning');
   const audio = createAudio(document.querySelector('#sound-button'));
   let toastTimer;
+  let drawerRevealed = false;
+
+  function getIncome() {
+    const income = { food: 0, wood: 0, gold: 0, stone: 0 };
+    const researched = state.researched;
+    const uniqueYield = state.tribeTechEffect({ team: 'blue' }, 'yield');
+    state.grid.flat().forEach((tile) => {
+      if (tile.building?.team !== 'blue') return;
+      const type = tile.building.type;
+      if (type === 'farm') income.food += 2 + Number(researched.has('horse-collar')) + 2 * Number(researched.has('heavy-plow')) + 2 * Number(researched.has('crop-rotation'));
+      if (type === 'lumber') income.wood += 2 + Number(researched.has('double-bit-axe'));
+      if (type === 'mine') {
+        income.gold += 1 + Number(researched.has('gold-mining'));
+        income.stone += 1 + Number(researched.has('stone-mining'));
+      }
+      if (type === 'town') {
+        income.food += 1;
+        if (researched.has('guilds')) income.gold += 2;
+        if (researched.has('fortified-walls')) income.stone += 1;
+      }
+      if (researched.has('architecture')) {
+        if (type === 'farm') income.food += 1;
+        if (type === 'lumber') income.wood += 1;
+        if (type === 'mine') { income.gold += 1; income.stone += 1; }
+        if (type === 'watchtower') income.gold += 1;
+      }
+      if (type === 'town') {
+        income.food += uniqueYield.food ?? 0;
+        income.gold += uniqueYield.gold ?? 0;
+      }
+      if (type === 'lumber') income.wood += uniqueYield.wood ?? 0;
+    });
+    if (researched.has('wheelbarrow')) Object.keys(income).forEach((key) => { if (income[key]) income[key] += 1; });
+    return income;
+  }
 
   function renderEconomy() {
+    const income = getIncome();
     economy.innerHTML = resourceMeta.map(([key, icon, label]) => `
-      <div class="resource resource-${key}" title="${label}">
-        <span class="resource-icon">${resourceIcon(icon)}</span><span class="resource-value">${state.resources[key]}</span><span class="resource-name">${label}</span>
-      </div>`).join('') + `<div class="population"><span class="population-icon">${resourceIcon('<circle cx="12" cy="8" r="3"/><path d="M6 20c0-3.2 2.2-5 6-5s6 1.8 6 5"/>')}</span><span>${state.population.current}<i>/</i>${state.population.max}</span><small>POP</small></div>`;
+      <div class="resource resource-${key}" title="${label}: ${state.resources[key]} (+${income[key]} per turn)">
+        <span class="resource-icon">${resourceIcon(icon)}</span><span class="resource-value">${state.resources[key]}</span><span class="resource-meta"><span class="resource-name">${label}</span><small>+${income[key]} / turn</small></span>
+      </div>`).join('');
+    topPopulation.innerHTML = `<span class="population-icon">${resourceIcon('<circle cx="12" cy="8" r="3"/><path d="M6 20c0-3.2 2.2-5 6-5s6 1.8 6 5"/>')}</span><strong>${state.population.current}<i>/</i>${state.population.max}</strong><small>POP</small>`;
   }
 
   function renderActionBar() {
     const tile = state.getSelectedTile();
-    if (!tile) return;
+    actionBar.classList.toggle('drawer-open', drawerRevealed && Boolean(tile));
+    actionBar.setAttribute('aria-hidden', String(!drawerRevealed || !tile));
+    if (!tile || !drawerRevealed) {
+      actionBar.innerHTML = '';
+      return;
+    }
     const unit = state.getUnitAt(tile.x, tile.z);
     const building = tile.building;
     const title = building?.type === 'town' ? 'Town Center' : building ? `${state.label(building.type)}` : unit ? state.label(unit.type) : terrainName[tile.type];
@@ -61,13 +106,13 @@ export function createUI(state, world) {
     actionBar.innerHTML = `
       <div class="selection-summary">
         <span class="selection-emblem">${building?.type === 'town' ? '⌂' : unit ? actionIcons[unit.type] || '♟' : '◇'}</span>
-        <div><span class="eyebrow">${eyebrow}</span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(state.status)}</small></div>
+        <div><span class="eyebrow">${eyebrow}</span><strong>${escapeHtml(title)}</strong></div>
       </div>
       <div class="action-list">
         ${actions.length ? actions.map((action) => {
           const disabled = action.enabled === false;
           return `<button class="action-button ${action.kind === 'info' ? 'action-info' : ''}" type="button" data-action="${action.id}" ${disabled ? 'disabled' : ''}>
-            <span class="action-icon">${actionIcons[action.id] || '✦'}</span><span class="action-copy"><strong>${escapeHtml(action.label)}</strong><small>${escapeHtml(action.detail || formatCost(action.cost))}</small></span>${action.kind === 'info' ? '' : '<span class="action-arrow">›</span>'}
+            <span class="action-icon">${actionIcons[action.id] || '✦'}</span><span class="action-copy"><strong>${escapeHtml(action.label)}</strong><span class="cost-pills">${Object.entries(action.cost ?? {}).map(([resource, amount]) => `<i class="cost-${resource}">${amount} ${resource}</i>`).join('') || `<i class="cost-hint">${escapeHtml(action.detail || 'Select on map')}</i>`}</span></span>
           </button>`;
         }).join('') : '<div class="empty-actions">Explore the map to find a place to build.</div>'}
       </div>`;
@@ -227,10 +272,15 @@ export function createUI(state, world) {
   }
 
   function update(event = {}) {
+    if (event.type === 'select') drawerRevealed = true;
     renderEconomy();
     turnNumber.textContent = String(state.turn).padStart(2, '0');
+    document.querySelector('#turn-label').textContent = String(state.turn).padStart(2, '0');
     ageName.textContent = state.age;
     document.querySelector('.age-track i').style.width = `${((state.ageIndex + 1) / ages.length) * 100}%`;
+    const endTurn = document.querySelector('#end-turn');
+    const activeUnits = state.units.filter((unit) => unit.team === 'blue');
+    endTurn.classList.toggle('turn-ready', activeUnits.length > 0 && activeUnits.every((unit) => unit.moved || unit.attacked));
     renderActionBar();
     if (event.type === 'new-game') world.rebuild();
     renderTree();

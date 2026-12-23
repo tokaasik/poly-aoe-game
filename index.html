@@ -14,23 +14,30 @@
       <div id="scene" aria-label="Isometric game world"></div>
       <div class="vignette" aria-hidden="true"></div>
       <header class="top-hud">
-        <div class="brand"><span class="brand-mark">K</span><span><strong>Kingdoms</strong><small>&amp; Conquests</small></span></div>
-        <div class="economy" id="economy" aria-live="polite"></div>
+        <div class="top-summary">
+          <div class="age-pill"><span id="age-name">Dark Age</span><i>•</i><span>Yr <b id="turn-number">01</b></span></div>
+          <div class="economy" id="economy" aria-live="polite"></div>
+          <div class="top-population" id="top-population"></div>
+          <div class="turn-pill"><small>TURN</small><b id="turn-label">01</b></div>
+        </div>
         <div class="top-actions">
-          <button class="hud-button sound-button" id="sound-button" type="button" aria-label="Mute sounds" aria-pressed="false"><span>♪</span></button>
-          <button class="hud-button" id="diplomacy-button" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18m0-9-6.4-6.4M12 12l6.4 6.4"/></svg></span> Diplomacy</button>
-          <button class="hud-button" id="tech-button" type="button"><span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l6-11 6 11M9 12h6"/></svg></span> Tech Tree</button>
-          <button class="hud-button" id="new-game-button" type="button"><span>＋</span> New Game</button>
-          <button class="turn-button" id="end-turn" type="button">End Turn <span>↗</span></button>
+          <details class="objective-menu">
+            <summary aria-label="Open realm objective"><span class="objective-icon">✦</span><span>Objective</span></summary>
+            <div class="objective-card"><strong>Your first steps</strong><p>Gather resources, grow your settlement, and explore the wilds.</p></div>
+          </details>
+          <div class="age-track" aria-hidden="true"><i></i></div>
         </div>
       </header>
-      <aside class="side-hud">
-        <div class="turn-card"><span class="eyebrow">YEAR <b id="turn-number">01</b></span><strong id="age-name">Dark Age</strong><div class="age-track"><i></i></div><span class="age-label">A new realm begins</span></div>
-        <div class="objective-card"><span class="objective-icon">✦</span><div><strong>Your first steps</strong><p>Gather resources, grow your settlement, and explore the wilds.</p></div></div>
-      </aside>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <div id="rotate-warning" class="rotate-warning"><span class="rotate-icon">↻</span><strong>Rotate to Landscape</strong><small>This realm is best explored wide.</small></div>
       <section class="bottom-hud" id="bottom-hud" aria-live="polite"></section>
+      <nav class="action-dock" aria-label="Game controls">
+        <button class="dock-button" id="new-game-button" type="button" aria-label="Menu and new game"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><small>Menu</small></button>
+        <button class="dock-button" id="diplomacy-button" type="button" aria-label="Realm stats and diplomacy"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18m0-9-6.4-6.4M12 12l6.4 6.4"/></svg><small>Realm</small></button>
+        <button class="dock-button" id="tech-button" type="button" aria-label="Technology tree"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16l6-11 6 11M9 12h6"/></svg><small>Tech</small></button>
+        <button class="dock-button sound-button" id="sound-button" type="button" aria-label="Mute sounds" aria-pressed="false"><span>♪</span><small>Sound</small></button>
+        <button class="dock-button dock-end turn-button" id="end-turn" type="button" aria-label="End turn"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><small>End Turn</small></button>
+      </nav>
       <div id="tech-modal" class="modal hidden" aria-hidden="true"></div>
       <div id="setup-modal" class="modal" aria-hidden="false"></div>
       <div id="diplomacy-modal" class="modal hidden" aria-hidden="true"></div>
