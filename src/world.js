@@ -5,15 +5,19 @@ import { getFactionTextures, getMaterialTextures } from './textures.js';
 
 const TILE = 1;
 function material(color, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.88, ...extra });
+  return new THREE.MeshStandardMaterial({
+    color, roughness: 0.85, metalness: 0.02, flatShading: true, ...extra
+  });
 }
 
 function texturedMaterial(color, kind, extra = {}) {
   return new THREE.MeshStandardMaterial({
     color,
     ...getMaterialTextures(kind),
-    roughness: kind === 'water' ? 0.24 : 0.88,
-    bumpScale: kind === 'water' ? 0.018 : 0.045,
+    roughness: 0.85,
+    metalness: 0.02,
+    flatShading: true,
+    bumpScale: 0.008,
     ...extra
   });
 }
@@ -32,8 +36,8 @@ export class GameWorld {
     this.container = container;
     this.state = state;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#bfe1dd');
-    this.scene.fog = new THREE.Fog('#bfe1dd', 18, 42);
+    this.scene.background = new THREE.Color('#38bdf8');
+    this.scene.fog = new THREE.Fog('#7dd3fc', 24, 56);
     this.center = (state.mapSize - 1) / 2;
     const initialFrustum = state.mapSize * 0.8;
     this.camera = new THREE.OrthographicCamera(-initialFrustum, initialFrustum, initialFrustum / 2, -initialFrustum / 2, 0.1, 100);
@@ -74,9 +78,9 @@ export class GameWorld {
   }
 
   buildLighting() {
-    const hemisphere = new THREE.HemisphereLight(0xe9fbff, 0x658154, 2.05);
+    const hemisphere = new THREE.HemisphereLight(0xe0f2fe, 0x65a77a, 1.9);
     this.scene.add(hemisphere);
-    const sun = new THREE.DirectionalLight(0xfff3cf, 3.2);
+    const sun = new THREE.DirectionalLight(0xfffdf7, 2.7);
     sun.position.set(-8, 18, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -89,20 +93,20 @@ export class GameWorld {
   }
 
   buildGround() {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.state.mapSize + 8, this.state.mapSize + 8), material(0x91b7a0));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.state.mapSize + 8, this.state.mapSize + 8), texturedMaterial(0xffffff, 'water'));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.22;
+    ground.position.y = -0.42;
     ground.receiveShadow = true;
     this.mapGroup.add(ground);
     const terrain = ['water', 'grass', 'forest', 'mountain', 'berry'];
     for (const type of terrain) {
       const mountain = type === 'mountain';
       const water = type === 'water';
-      const surface = water ? texturedMaterial(0xb7ebee, 'water', { metalness: 0.08 }) :
-        mountain ? texturedMaterial(0xffffff, 'stone', { flatShading: true }) :
-          texturedMaterial(type === 'forest' ? 0xc3e4a4 : 0xffffff, 'grassTop');
+      const surface = water ? texturedMaterial(0xffffff, 'water', { transparent: true, opacity: 0.94, depthWrite: false }) :
+        mountain ? texturedMaterial(0xffffff, 'stone') :
+          texturedMaterial(0xffffff, 'grassTop');
       const mesh = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(TILE * 0.98, mountain ? 0.38 : 0.2, TILE * 0.98),
+        new THREE.BoxGeometry(TILE * 0.98, mountain ? 0.38 : water ? 0.12 : 0.32, TILE * 0.98),
         water || mountain ? surface : [
           texturedMaterial(0xffffff, 'grass'),
           texturedMaterial(0xffffff, 'grass'),
@@ -117,7 +121,8 @@ export class GameWorld {
       const transform = new THREE.Object3D();
       let index = 0;
       for (const tile of this.state.grid.flat().filter((item) => item.type === type)) {
-        transform.position.set(tile.x - this.center, tile.height + (mountain ? 0.18 : -0.1), tile.z - this.center);
+        const depthOffset = mountain ? 0.18 : water ? -0.06 : -0.16;
+        transform.position.set(tile.x - this.center, tile.height + depthOffset, tile.z - this.center);
         transform.updateMatrix();
         mesh.setMatrixAt(index, transform.matrix);
         entries.push({ x: tile.x, z: tile.z });
@@ -131,12 +136,48 @@ export class GameWorld {
       this.tileMeshes.push(mesh);
       this.mapGroup.add(mesh);
     }
+    const capShape = new THREE.Shape();
+    capShape.moveTo(-0.45, -0.45);
+    capShape.lineTo(0.45, -0.45);
+    capShape.lineTo(0.45, 0.45);
+    capShape.lineTo(-0.45, 0.45);
+    capShape.closePath();
+    const capGeometry = new THREE.ExtrudeGeometry(capShape, {
+      depth: 0.035,
+      bevelEnabled: true,
+      bevelSegments: 1,
+      bevelSize: 0.014,
+      bevelThickness: 0.01
+    });
+    capGeometry.rotateX(-Math.PI / 2);
+    capGeometry.translate(0, -0.0175, 0);
+    const landCaps = new THREE.InstancedMesh(
+      capGeometry,
+      texturedMaterial(0xffffff, 'grassTop'),
+      this.state.mapSize * this.state.mapSize
+    );
+    const capTransform = new THREE.Object3D();
+    let capIndex = 0;
+    for (const tile of this.state.grid.flat()) {
+      if (!['grass', 'forest', 'berry'].includes(tile.type)) continue;
+      capTransform.position.set(tile.x - this.center, tile.height + 0.025, tile.z - this.center);
+      capTransform.updateMatrix();
+      landCaps.setMatrixAt(capIndex, capTransform.matrix);
+      capIndex += 1;
+    }
+    landCaps.count = capIndex;
+    landCaps.instanceMatrix.needsUpdate = true;
+    landCaps.castShadow = true;
+    landCaps.receiveShadow = true;
+    this.mapGroup.add(landCaps);
     const cloudGeometry = new THREE.SphereGeometry(1, 7, 5);
     const cloudMaterial = new THREE.MeshStandardMaterial({
-      color: 0xf7fff1,
-      roughness: 1,
+      color: 0xffffff,
+      roughness: 0.85,
+      metalness: 0.02,
+      flatShading: true,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.68,
       depthWrite: false
     });
     this.fogMesh = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, this.state.mapSize * this.state.mapSize * 3);
@@ -195,12 +236,14 @@ export class GameWorld {
           transform.rotation.set(0, angle, 0);
           transform.updateMatrix();
           this.fogMesh.setMatrixAt(index, transform.matrix);
+          this.fogMesh.setColorAt(index, new THREE.Color(part === 1 ? '#e2e8f0' : '#ffffff'));
           index += 1;
         }
       }
     }
     this.fogMesh.count = index;
     this.fogMesh.instanceMatrix.needsUpdate = true;
+    if (this.fogMesh.instanceColor) this.fogMesh.instanceColor.needsUpdate = true;
     this.fogMesh.computeBoundingSphere();
   }
 
@@ -287,14 +330,15 @@ export class GameWorld {
       const neighbor = this.state.getTile(tile.x + dx, tile.z + dz);
       if (!neighbor || neighbor.type === 'water') continue;
       const foamMaterial = new THREE.MeshStandardMaterial({
-        color: 0xd8f1dc, transparent: true, opacity: 0.62, roughness: 0.35, depthWrite: false
+        color: 0xffffff, transparent: true, opacity: 0.8, roughness: 0.85,
+        metalness: 0.02, flatShading: true, depthWrite: false
       });
       const foam = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.012, 0.035), foamMaterial);
       foam.position.set(dx * 0.34, 0.025, dz * 0.34);
       foam.rotation.y = rotation;
       group.add(foam);
     }
-    const glint = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 0.055), material(0x9ed9e2, { roughness: 0.3 }));
+    const glint = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 0.055), material(0x67e8f9));
     glint.position.set(((tile.x + tile.z) % 3 - 1) * 0.13, 0.02, 0.12);
     group.add(glint);
     const second = glint.clone();
@@ -309,32 +353,41 @@ export class GameWorld {
       const x = ((index * 7 + tile.x) % 3 - 1) * 0.22;
       const z = ((index * 5 + tile.z) % 3 - 1) * 0.22;
       const height = 0.58 + ((index + tile.x) % 2) * 0.15;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, height * 0.58, 5), material(0x795b3d));
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.09, height * 0.58, 5), material(0x8b5e3c));
       trunk.position.set(x, 0.13 + height * 0.29, z);
       trunk.castShadow = true;
       group.add(trunk);
-      const pine = new THREE.Mesh(new THREE.ConeGeometry(0.24, height * 0.85, 5), material(index % 2 ? 0x2f7450 : 0x39845a));
-      pine.position.set(x, 0.15 + height * 0.76, z);
-      pine.castShadow = true;
-      group.add(pine);
-      const top = new THREE.Mesh(new THREE.ConeGeometry(0.17, height * 0.58, 5), material(0x4c9b63));
-      top.position.set(x, 0.2 + height * 0.97, z);
-      top.castShadow = true;
-      group.add(top);
+      if ((index + tile.z) % 2 === 0) {
+        for (let tier = 0; tier < 3; tier += 1) {
+          const pine = new THREE.Mesh(new THREE.ConeGeometry(0.23 - tier * 0.035, height * 0.48, 5), material(0x15803d));
+          pine.position.set(x, 0.17 + height * (0.42 + tier * 0.25), z);
+          pine.castShadow = true;
+          group.add(pine);
+        }
+      } else {
+        const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), material(0x16a34a));
+        leaves.position.set(x, 0.48 + height * 0.56, z);
+        leaves.scale.set(1, 0.82, 0.92);
+        leaves.castShadow = true;
+        group.add(leaves);
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), material(0x22c55e));
+        crown.position.set(x + 0.07, 0.64 + height * 0.56, z - 0.04);
+        group.add(crown);
+      }
     }
   }
 
   addMountain(group, tile) {
-    const rock = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.9, 5, 1), material(0x969b95, { flatShading: true }));
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(0.43, 0.9, 5, 1), material(0x94a3b8));
     rock.position.set(0.02, 0.72, -0.02);
     rock.rotation.y = ((tile.x + tile.z) % 5) * 0.31;
     rock.castShadow = true;
     group.add(rock);
-    const vein = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.04), material((tile.x + tile.z) % 2 ? 0xe3b84f : 0xb5c5c1, { emissive: 0x38250a, emissiveIntensity: 0.12 }));
+    const vein = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.04), material(0xfbbf24, { emissive: 0x8a5a12, emissiveIntensity: 0.08 }));
     vein.position.set(0.12, 0.56, 0.2);
     vein.rotation.z = -0.48;
     group.add(vein);
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 5), material(0xb4b9ae));
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 5), material(0xf8fafc));
     peak.position.set(-0.18, 1.01, -0.1);
     peak.castShadow = true;
     group.add(peak);
@@ -344,7 +397,7 @@ export class GameWorld {
     for (let index = 0; index < 3; index += 1) {
       const x = (index - 1) * 0.22;
       const z = index % 2 ? 0.14 : -0.1;
-      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), material(0x3f914d, { flatShading: true }));
+      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), material(0x16a34a));
       bush.position.set(x, 0.12, z);
       bush.castShadow = true;
       group.add(bush);
@@ -362,7 +415,7 @@ export class GameWorld {
     const stone = texturedMaterial(type === 'town' ? 0xe9e3ce : type === 'mine' ? 0x6f7776 : 0xd4c7a2, 'stone');
     const wood = texturedMaterial(0x8f653e, 'timber');
     const roof = new THREE.MeshStandardMaterial({
-      color: 0xffffff, ...this.tribeTexture(tribe), roughness: 0.76, bumpScale: 0.035
+      color: 0xffffff, ...this.tribeTexture(tribe), roughness: 0.85, metalness: 0.02, flatShading: true, bumpScale: 0.008
     });
     if (type === 'town') {
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.46, 0.58), stone);
@@ -391,7 +444,8 @@ export class GameWorld {
       group.add(gate);
       for (const x of [-0.18, 0.18]) {
         const window = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.025), new THREE.MeshStandardMaterial({
-          color: 0xffd77b, emissive: 0xffa72c, emissiveIntensity: 0.45, roughness: 0.3
+          color: 0xffe7a3, emissive: 0xffb84d, emissiveIntensity: 0.32,
+          roughness: 0.85, metalness: 0.02, flatShading: true
         }));
         window.position.set(x, 0.58, 0.22);
         group.add(window);
@@ -468,7 +522,8 @@ export class GameWorld {
       brazier.position.y = 0.77;
       group.add(brazier);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.19, 5), new THREE.MeshStandardMaterial({
-        color: 0xffc04d, emissive: 0xff6b18, emissiveIntensity: 0.8, roughness: 0.35
+        color: 0xffd166, emissive: 0xff8a24, emissiveIntensity: 0.55,
+        roughness: 0.85, metalness: 0.02, flatShading: true
       }));
       flame.position.y = 0.91;
       flame.userData.flame = true;
@@ -493,9 +548,8 @@ export class GameWorld {
   makeUnit(unit) {
     const group = new THREE.Group();
     const tribe = getTribe(unit.tribeId);
-    const team = material(tribe.primary);
     const cloth = new THREE.MeshStandardMaterial({
-      color: 0xffffff, ...this.tribeTexture(tribe), roughness: 0.9, bumpScale: 0.025
+      color: 0xffffff, ...this.tribeTexture(tribe), roughness: 0.85, metalness: 0.02, flatShading: true, bumpScale: 0.008
     });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.36, 6), cloth);
     const mounted = unit.type === 'knight' || ['Camel Archer', 'Ice Sled', 'Arcane Rider', 'Steppe Lancer', 'Sun Lancer'].includes(unit.type);
@@ -732,15 +786,17 @@ export class GameWorld {
   }
 
   resize() {
-    const width = Math.max(1, this.container.clientWidth);
-    const height = Math.max(1, this.container.clientHeight);
-    const aspect = width / height;
+    const width = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const height = Math.max(1, this.container.clientHeight || window.innerHeight);
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const frustumHeight = this.state.mapSize * 0.8;
     this.camera.left = (-frustumHeight * aspect) / 2;
     this.camera.right = (frustumHeight * aspect) / 2;
     this.camera.top = frustumHeight / 2;
     this.camera.bottom = -frustumHeight / 2;
     this.camera.updateProjectionMatrix();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
   }
 

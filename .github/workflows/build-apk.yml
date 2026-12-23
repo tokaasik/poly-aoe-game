@@ -26,6 +26,71 @@ jobs:
           npx cap add android
       - name: Lock Android to landscape
         run: sed -i 's/<activity/<activity android:screenOrientation="landscape"/' android/app/src/main/AndroidManifest.xml
+      - name: Enable immersive fullscreen
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          activity_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(activity_files) != 1:
+              raise SystemExit(f"Expected one generated MainActivity.java, found {len(activity_files)}")
+
+          activity = activity_files[0]
+          source = activity.read_text()
+          package = re.search(r"^package\s+[\w.]+;", source, re.MULTILINE)
+          if package is None:
+              raise SystemExit(f"Could not find the package declaration in {activity}")
+          activity.write_text(f"""{package.group(0)}
+
+          import android.os.Bundle;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {{
+              @Override
+              public void onCreate(Bundle savedInstanceState) {{
+                  super.onCreate(savedInstanceState);
+                  applyImmersiveSystemUi();
+              }}
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {{
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) applyImmersiveSystemUi();
+              }}
+
+              private void applyImmersiveSystemUi() {{
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  WindowInsetsControllerCompat controller =
+                      new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+                  controller.hide(WindowInsetsCompat.Type.systemBars());
+                  controller.setSystemBarsBehavior(
+                      WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+              }}
+          }}
+          """)
+
+          styles_file = Path("android/app/src/main/res/values/styles.xml")
+          styles = styles_file.read_text()
+          cutout = '<item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>'
+
+          def patch_style(match):
+              if cutout in match.group(0):
+                  return match.group(0)
+              return f"{match.group(1)}\n        {cutout}{match.group(2)}{match.group(3)}"
+
+          styles, patched_count = re.subn(
+              r'(<style name="AppTheme(?:\.[^"]+)?".*?>)([\s\S]*?)(</style>)',
+              patch_style,
+              styles,
+          )
+          if patched_count == 0:
+              raise SystemExit(f"Could not find an AppTheme style in {styles_file}")
+          styles_file.write_text(styles)
+          PY
       - name: Sync Capacitor
         run: npx cap sync android
       - name: Assemble debug APK
