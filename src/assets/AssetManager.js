@@ -1,22 +1,26 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { tribes } from '../tribes.js';
 
 const modelPaths = [
-  ...['water', 'grass', 'forest', 'mountain', 'berry'].map((id) => `tiles/${id}`),
+  ...['water', 'grass'].map((id) => `tiles/${id}`),
   'props/fog',
   ...[
-    'tree_oak', 'tree_pineTallA', 'rock_largeA', 'stump_old', 'log'
+    'tree_oak', 'tree_pineTallA', 'rock_largeA', 'rock_tallA', 'stone_tallA',
+    'rock_smallA', 'stump_old', 'log', 'orchard', 'crops_wheatStageA',
+    'platform_grass', 'platform_beach', 'ground_pathTile'
   ].map((id) => `props/${id}`),
-  ...['town', 'farm', 'lumber', 'mine', 'watchtower'].map((id) => `buildings/${id}`),
-  ...['villager', 'warrior', 'archer', 'crossbowman', 'knight', 'trebuchet', ...tribes.map((tribe) => tribe.uniqueUnit.toLowerCase().replaceAll(' ', '-'))]
+  ...['town', 'farm', 'lumber', 'mine'].map((id) => `buildings/${id}`),
+  ...['villager', 'warrior', 'archer', 'knight', 'trebuchet', 'war-canoe']
     .map((id) => `units/${id}`),
   ...['selection', 'move', 'attack'].map((id) => `effects/${id}`)
 ];
 const propWidths = new Map([
   ['props/tree_oak', 0.82], ['props/tree_pineTallA', 0.58],
   ['props/rock_largeA', 0.68],
-  ['props/stump_old', 0.42], ['props/log', 0.52]
+  ['props/rock_tallA', 0.62], ['props/stone_tallA', 0.62], ['props/rock_smallA', 0.36],
+  ['props/stump_old', 0.42], ['props/log', 0.52], ['props/orchard', 0.64],
+  ['props/crops_wheatStageA', 0.48],
+  ['props/platform_grass', 0.98], ['props/platform_beach', 0.98], ['props/ground_pathTile', 0.94]
 ]);
 
 export class AssetManager {
