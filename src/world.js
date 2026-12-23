@@ -75,63 +75,36 @@ export class GameWorld {
   }
 
   buildGround() {
-    const terrainColors = {
-      water: '#22d3ee',
-      grass: '#4ade80',
-      forest: '#43c76b',
-      berry: '#86c65b'
-    };
     for (const tile of this.state.grid.flat()) {
       const group = new THREE.Group();
       group.position.set(tile.x - this.center, 0, tile.z - this.center);
       group.userData.tile = { x: tile.x, z: tile.z };
       const ground = this.cloneAsset(`tiles/${tile.type === 'mountain' ? 'grass' : tile.type}`);
-      const terrainColor = terrainColors[tile.type];
-      if (terrainColor) {
-        ground.traverse((part) => {
-          if (!part.isMesh) return;
-          const materials = Array.isArray(part.material) ? part.material : [part.material];
-          materials.forEach((material) => material.color.set(terrainColor));
-        });
-      }
       group.add(ground);
       if (tile.type === 'forest') {
-        for (const [index, path] of ['props/tree_oak', 'props/tree_pineTallA'].entries()) {
+        const treeCount = 2 + Math.floor(tileRandom(tile, 0) * 2);
+        const positions = [[-0.22, -0.14], [0.22, -0.14], [0, 0.24]];
+        for (let index = 0; index < treeCount; index += 1) {
+          const path = (index + Math.floor(tileRandom(tile, 1) * 2)) % 2 === 0
+            ? 'props/tree_oak'
+            : 'props/tree_pineTallA';
           const tree = this.cloneAsset(path);
-          tree.position.set(index === 0 ? -0.2 : 0.2, 0, index === 0 ? -0.12 : 0.16);
-          tree.rotation.y = ((tile.x * 7 + tile.z * 11 + index * 13) % 6) * Math.PI / 3;
+          tree.position.set(...positions[index]);
+          tree.rotation.y = tileRandom(tile, index + 2) * Math.PI * 2;
+          tree.scale.multiplyScalar(0.85 + tileRandom(tile, index + 5) * 0.3);
           group.add(tree);
         }
-        if ((tile.x * 3 + tile.z * 5) % 3 === 0) {
-          const bush = this.cloneAsset('props/plant_bush');
-          bush.position.set(0.22, 0, -0.24);
-          group.add(bush);
-        }
       } else if (tile.type === 'berry') {
-        const bushes = this.cloneAsset('props/plant_bushLarge');
-        bushes.position.set(0, 0, 0);
-        group.add(bushes);
-        const flower = this.cloneAsset('props/flower_redA');
-        flower.position.set(-0.28, 0, 0.2);
-        group.add(flower);
+        const stump = this.cloneAsset('props/stump_old');
+        stump.position.set(-0.16, 0, -0.12);
+        group.add(stump);
+        const log = this.cloneAsset('props/log');
+        log.position.set(0.18, 0, 0.16);
+        log.rotation.y = tileRandom(tile, 8) * Math.PI * 2;
+        group.add(log);
       } else if (tile.type === 'mountain') {
-        const peak = this.cloneAsset('props/cliff_large_rock');
-        group.add(peak);
-        const peakTop = this.cloneAsset('props/cliff_top_rock');
-        peakTop.position.y = 0.28;
-        group.add(peakTop);
         const rock = this.cloneAsset('props/rock_largeA');
-        rock.position.set(0.26, 0, 0.22);
-        rock.rotation.y = (tile.x + tile.z) * 0.7;
-        group.add(rock);
-      } else if ((tile.x * 5 + tile.z * 3) % 11 === 0) {
-        const flowerNames = ['props/flower_yellowA', 'props/flower_purpleA', 'props/flower_redA'];
-        const flower = this.cloneAsset(flowerNames[(tile.x + tile.z) % flowerNames.length]);
-        flower.position.set(0.18, 0, -0.18);
-        group.add(flower);
-      } else if ((tile.x * 7 + tile.z * 2) % 17 === 0) {
-        const rock = this.cloneAsset('props/rock_smallA');
-        rock.position.set(-0.18, 0, 0.18);
+        rock.rotation.y = tileRandom(tile, 9) * Math.PI * 2;
         group.add(rock);
       }
       this.mapGroup.add(group);
@@ -428,3 +401,8 @@ export class GameWorld {
 }
 
 export { terrainName };
+
+function tileRandom(tile, seed) {
+  const value = Math.sin((tile.x + 1) * 127.1 + (tile.z + 1) * 311.7 + seed * 74.7) * 43758.5453;
+  return value - Math.floor(value);
+}
