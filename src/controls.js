@@ -74,6 +74,9 @@ export function createControls(world, onTap, container) {
   };
   const resizeObserver = new ResizeObserver(() => world.resize());
   resizeObserver.observe(container);
+  const handleResize = () => world.resize();
+  window.addEventListener('resize', handleResize, { passive: true });
+  window.visualViewport?.addEventListener('resize', handleResize, { passive: true });
   canvas.addEventListener('pointerdown', pointerDown);
   canvas.addEventListener('pointermove', pointerMove);
   canvas.addEventListener('pointerup', pointerUp);
@@ -82,6 +85,8 @@ export function createControls(world, onTap, container) {
 
   return () => {
     resizeObserver.disconnect();
+    window.removeEventListener('resize', handleResize);
+    window.visualViewport?.removeEventListener('resize', handleResize);
     canvas.removeEventListener('pointerdown', pointerDown);
     canvas.removeEventListener('pointermove', pointerMove);
     canvas.removeEventListener('pointerup', pointerUp);

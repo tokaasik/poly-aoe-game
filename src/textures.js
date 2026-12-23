@@ -2,14 +2,21 @@ import * as THREE from 'three';
 
 const SIZE = 512;
 const cache = new Map();
+const palette = {
+  grass: ['#4ade80', '#22c55e'],
+  water: ['#22d3ee', '#0284c7'],
+  stone: ['#94a3b8', '#cbd5e1'],
+  timber: ['#9a6b45', '#c08457'],
+  thatch: ['#f2cc72', '#d9a441']
+};
 const patternForSkin = {
   roman: 'brickwork', viking: 'scales', eastern: 'runes', desert: 'stripes',
-  tropical: 'camo', forest: 'scales', royal: 'runes', obsidian: 'camo',
-  sun: 'stripes', monk: 'brickwork', feathered: 'scales', steppe: 'stripes',
+  tropical: 'chevrons', forest: 'scales', royal: 'runes', obsidian: 'chevrons',
+  sun: 'stripes', monk: 'brickwork', feathered: 'chevrons', steppe: 'stripes',
   ice: 'frost', arcane: 'runes', chitin: 'chitin'
 };
 
-function canvas() {
+function createCanvas() {
   const element = document.createElement('canvas');
   element.width = SIZE;
   element.height = SIZE;
@@ -18,234 +25,220 @@ function canvas() {
   return [element, context];
 }
 
-function seeded(seed) {
-  let value = seed >>> 0;
-  return () => {
-    value = (value * 1664525 + 1013904223) >>> 0;
-    return value / 4294967296;
-  };
+function gradient(context, first, second, vertical = false) {
+  const fill = vertical
+    ? context.createLinearGradient(0, 0, 0, SIZE)
+    : context.createLinearGradient(0, 0, SIZE, SIZE);
+  fill.addColorStop(0, first);
+  fill.addColorStop(1, second);
+  context.fillStyle = fill;
+  context.fillRect(0, 0, SIZE, SIZE);
+}
+
+function paintCloth(context, bump, primary, accent, skin) {
+  gradient(context, primary, primary, true);
+  context.fillStyle = accent;
+  context.strokeStyle = accent;
+  context.lineWidth = 7;
+  const pattern = patternForSkin[skin] ?? 'scales';
+  if (pattern === 'stripes') {
+    for (let x = -SIZE; x < SIZE * 2; x += 64) {
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x + SIZE, SIZE);
+      context.stroke();
+    }
+  } else if (pattern === 'runes') {
+    for (let y = 32; y < SIZE; y += 96) for (let x = 32; x < SIZE; x += 96) {
+      context.beginPath();
+      context.moveTo(x - 15, y - 25);
+      context.lineTo(x + 12, y - 2);
+      context.lineTo(x - 10, y + 18);
+      context.lineTo(x + 17, y + 24);
+      context.stroke();
+    }
+  } else if (pattern === 'brickwork') {
+    for (let y = 0; y < SIZE; y += 80) {
+      context.strokeRect(0, y, SIZE, 80);
+      for (let x = y % 160 ? 0 : 48; x < SIZE; x += 112) context.strokeRect(x, y, 112, 80);
+    }
+  } else if (pattern === 'frost') {
+    for (let y = 48; y < SIZE; y += 96) for (let x = 48; x < SIZE; x += 96) {
+      context.beginPath();
+      context.moveTo(x, y - 25);
+      context.lineTo(x, y + 25);
+      context.moveTo(x - 22, y - 13);
+      context.lineTo(x + 22, y + 13);
+      context.moveTo(x - 22, y + 13);
+      context.lineTo(x + 22, y - 13);
+      context.stroke();
+    }
+  } else {
+    for (let y = 32; y < SIZE + 48; y += 72) for (let x = 32; x < SIZE + 48; x += 72) {
+      context.beginPath();
+      if (pattern === 'chitin') {
+        context.moveTo(x, y + 22);
+        context.lineTo(x + 24, y - 22);
+        context.lineTo(x + 48, y + 22);
+        context.closePath();
+      } else if (pattern === 'chevrons') {
+        context.moveTo(x - 20, y - 16);
+        context.lineTo(x, y + 4);
+        context.lineTo(x + 20, y - 16);
+      } else {
+        context.arc(x, y, 22, 0, Math.PI);
+      }
+      context.stroke();
+    }
+  }
+  bump.fillStyle = '#808080';
+  bump.fillRect(0, 0, SIZE, SIZE);
+  bump.strokeStyle = '#929292';
+  bump.lineWidth = 3;
+  for (let y = 64; y < SIZE; y += 96) {
+    bump.beginPath();
+    bump.moveTo(0, y);
+    bump.lineTo(SIZE, y);
+    bump.stroke();
+  }
+}
+
+function paintTexture(kind, context, bump, rough, primary, accent, skin) {
+  const colors = palette[kind] ?? palette.grass;
+  if (kind === 'grass') {
+    context.fillStyle = '#22c55e';
+    context.fillRect(0, 0, SIZE, 76);
+    context.fillStyle = '#4ade80';
+    context.fillRect(0, 0, SIZE, 27);
+    context.fillStyle = '#92400e';
+    context.fillRect(0, 76, SIZE, SIZE - 76);
+    context.fillStyle = '#78350f';
+    for (let y = 172; y < SIZE; y += 104) context.fillRect(0, y, SIZE, 52);
+    context.fillStyle = 'rgba(255, 237, 213, .18)';
+    context.fillRect(0, 76, SIZE, 8);
+    bump.fillStyle = '#808080';
+    bump.fillRect(0, 0, SIZE, 76);
+    bump.fillStyle = '#8a8a8a';
+    bump.fillRect(0, 68, SIZE, 8);
+    for (let y = 172; y < SIZE; y += 104) {
+      bump.fillStyle = '#777';
+      bump.fillRect(0, y, SIZE, 2);
+    }
+  } else if (kind === 'grassTop') {
+    gradient(context, colors[0], colors[1], true);
+    context.fillStyle = 'rgba(240, 253, 244, .5)';
+    for (const [x, y, size] of [[52, 80, 9], [188, 147, 7], [370, 68, 8], [442, 286, 7], [111, 360, 8], [301, 423, 7]]) {
+      context.beginPath();
+      context.moveTo(x, y + size);
+      context.lineTo(x - size, y - size);
+      context.lineTo(x, y - size / 2);
+      context.lineTo(x + size, y - size);
+      context.closePath();
+      context.fill();
+    }
+  } else if (kind === 'water') {
+    gradient(context, colors[0], colors[1]);
+    context.strokeStyle = 'rgba(224, 252, 254, .36)';
+    context.lineWidth = 5;
+    for (let row = 0; row < 5; row += 1) {
+      const y = 52 + row * 102;
+      for (let x = (row % 2) * 54; x < SIZE; x += 132) {
+        context.beginPath();
+        context.arc(x, y, 24, Math.PI * 1.08, Math.PI * 1.92);
+        context.stroke();
+      }
+    }
+    bump.strokeStyle = '#8a8a8a';
+    bump.lineWidth = 5;
+    for (let y = 60; y < SIZE; y += 102) {
+      bump.beginPath();
+      bump.arc(72, y, 24, Math.PI * 1.08, Math.PI * 1.92);
+      bump.stroke();
+    }
+  } else if (kind === 'stone') {
+    context.fillStyle = '#64748b';
+    context.fillRect(0, 0, SIZE, SIZE);
+    for (let row = 0; row < 8; row += 1) {
+      const y = row * 64;
+      const offset = row % 2 ? -48 : 0;
+      for (let x = offset; x < SIZE; x += 128) {
+        context.fillStyle = (row + Math.floor((x - offset) / 128)) % 2 ? '#94a3b8' : '#a8b4c3';
+        context.fillRect(x + 4, y + 4, 120, 56);
+        context.fillStyle = 'rgba(255,255,255,.2)';
+        context.fillRect(x + 8, y + 8, 112, 4);
+        context.fillStyle = 'rgba(51,65,85,.2)';
+        context.fillRect(x + 8, y + 49, 112, 5);
+      }
+    }
+    bump.fillStyle = '#828282';
+    bump.fillRect(0, 0, SIZE, SIZE);
+    bump.fillStyle = '#8b8b8b';
+    for (let y = 0; y < SIZE; y += 64) bump.fillRect(0, y, SIZE, 3);
+  } else if (kind === 'timber') {
+    context.fillStyle = colors[0];
+    context.fillRect(0, 0, SIZE, SIZE);
+    for (let y = 0; y < SIZE; y += 84) {
+      context.fillStyle = y % 168 ? '#a77850' : '#8b603f';
+      context.fillRect(0, y + 3, SIZE, 78);
+      context.fillStyle = 'rgba(255,255,255,.17)';
+      context.fillRect(0, y + 7, SIZE, 3);
+      context.fillStyle = 'rgba(68,41,24,.26)';
+      context.fillRect(0, y + 75, SIZE, 4);
+      for (let x = 40; x < SIZE; x += 128) {
+        context.fillStyle = '#64452f';
+        context.beginPath();
+        context.arc(x, y + 42, 4, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    bump.fillStyle = '#808080';
+    bump.fillRect(0, 0, SIZE, SIZE);
+    bump.fillStyle = '#858585';
+    for (let y = 0; y < SIZE; y += 84) bump.fillRect(0, y + 3, SIZE, 3);
+  } else if (kind === 'thatch') {
+    gradient(context, colors[0], colors[1], true);
+    for (let y = 16; y < SIZE; y += 32) {
+      context.strokeStyle = y % 64 ? 'rgba(120, 83, 24, .26)' : 'rgba(255, 247, 204, .42)';
+      context.lineWidth = 4;
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(SIZE, y + 7);
+      context.stroke();
+    }
+  } else {
+    paintCloth(context, bump, primary, accent, skin);
+  }
+  rough.fillStyle = kind === 'water' ? '#d6d6d6' : '#dadada';
+  rough.fillRect(0, 0, SIZE, SIZE);
 }
 
 function makeTextureSet(kind, primary = '#668b53', accent = '#c9b36e', skin = '') {
   const key = `${kind}:${primary}:${accent}:${skin}`;
   if (cache.has(key)) return cache.get(key);
 
-  const [colorCanvas, ctx] = canvas();
-  const [bumpCanvas, bump] = canvas();
-  const [roughnessCanvas, rough] = canvas();
-  const random = seeded([...key].reduce((sum, char) => sum + char.charCodeAt(0), 0));
-  const fills = {
-    grass: ['#759e4e', '#8eb75d', '#547a42'],
-    grassTop: ['#759e4e', '#8eb75d', '#547a42'],
-    water: ['#287f98', '#48a7b0', '#195d79'],
-    stone: ['#85877b', '#a7a392', '#5f625c'],
-    timber: ['#795338', '#a4774d', '#503a2b'],
-    thatch: ['#b7954a', '#d6ba69', '#8d7138'],
-    cloth: [primary, accent, '#f2dba1']
-  };
-  const palette = fills[kind] ?? fills.grass;
-  ctx.fillStyle = palette[0];
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  bump.fillStyle = '#777';
+  const [colorCanvas, color] = createCanvas();
+  const [bumpCanvas, bump] = createCanvas();
+  const [roughnessCanvas, rough] = createCanvas();
+  color.fillStyle = '#808080';
+  color.fillRect(0, 0, SIZE, SIZE);
+  bump.fillStyle = '#808080';
   bump.fillRect(0, 0, SIZE, SIZE);
-  rough.fillStyle = kind === 'water' ? '#454545' : '#d0d0d0';
+  rough.fillStyle = '#dadada';
   rough.fillRect(0, 0, SIZE, SIZE);
+  paintTexture(kind, color, bump, rough, primary, accent, skin);
 
-  if (kind === 'grass' || kind === 'grassTop') {
-    const soilY = 335;
-    if (kind === 'grass') {
-      const strata = ['#76533a', '#9a7049', '#624a39'];
-      ctx.fillStyle = '#425f38';
-      ctx.fillRect(0, soilY, SIZE, SIZE - soilY);
-      bump.fillStyle = '#444';
-      bump.fillRect(0, soilY, SIZE, SIZE - soilY);
-      for (let layer = 0; layer < 5; layer += 1) {
-        const y = soilY + layer * 37;
-        ctx.fillStyle = strata[layer % strata.length];
-        bump.fillStyle = ['#777', '#999', '#555'][layer % 3];
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        for (let x = 0; x <= SIZE; x += 64) ctx.lineTo(x, y + (random() - 0.5) * 18);
-        ctx.lineTo(SIZE, SIZE);
-        ctx.lineTo(0, SIZE);
-        ctx.fill();
-      }
-    }
-    for (let i = 0; i < 1700; i += 1) {
-      const x = random() * SIZE;
-      const y = random() * soilY;
-      const color = palette[Math.floor(random() * palette.length)];
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = 0.28 + random() * 0.48;
-      ctx.lineWidth = 1 + random() * 2;
-      ctx.beginPath();
-      ctx.moveTo(x, y + 5);
-      ctx.lineTo(x + (random() - 0.5) * 8, y - 2 - random() * 9);
-      ctx.stroke();
-      bump.strokeStyle = random() > 0.5 ? '#aaa' : '#555';
-      bump.beginPath();
-      bump.moveTo(x, y + 5);
-      bump.lineTo(x + 2, y - 8);
-      bump.stroke();
-    }
-    ctx.globalAlpha = 1;
-    for (let i = 0; i < 28; i += 1) {
-      const x = random() * SIZE;
-      const y = random() * (soilY - 15);
-      ctx.fillStyle = i % 2 ? '#f5d777' : '#e78b79';
-      ctx.beginPath();
-      ctx.arc(x, y, 2 + random() * 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (kind === 'water') {
-    const gradient = ctx.createLinearGradient(0, 0, SIZE, SIZE);
-    gradient.addColorStop(0, '#59b9b8');
-    gradient.addColorStop(0.5, '#287f9d');
-    gradient.addColorStop(1, '#1b6483');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    for (let y = 12; y < SIZE; y += 28) {
-      ctx.strokeStyle = y % 3 ? 'rgba(193,242,220,.28)' : 'rgba(227,249,216,.48)';
-      ctx.lineWidth = y % 3 ? 2 : 4;
-      for (let x = random() * 30; x < SIZE; x += 64 + random() * 45) {
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + 17, y - 8, x + 34, y);
-        ctx.quadraticCurveTo(x + 50, y + 8, x + 64, y);
-        ctx.stroke();
-      }
-    }
-    const foam = ctx.createRadialGradient(0, 0, 8, 0, 0, 115);
-    foam.addColorStop(0, 'rgba(240,255,227,.23)');
-    foam.addColorStop(1, 'rgba(240,255,227,0)');
-    ctx.fillStyle = foam;
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    rough.fillStyle = '#303030';
-    rough.fillRect(0, 0, SIZE, SIZE);
-    for (let y = 0; y < SIZE; y += 15) {
-      rough.fillStyle = y % 3 ? '#626262' : '#171717';
-      rough.fillRect(0, y, SIZE, 2);
-    }
-  } else if (kind === 'stone') {
-    ctx.fillStyle = '#554f45';
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    for (let row = 0; row < 8; row += 1) {
-      const y = row * 64;
-      let x = row % 2 ? -42 : 0;
-      while (x < SIZE) {
-        const width = 72 + random() * 35;
-        const shade = palette[Math.floor(random() * palette.length)];
-        ctx.fillStyle = shade;
-        ctx.fillRect(x + 3, y + 3, width - 6, 58);
-        ctx.fillStyle = 'rgba(255,255,255,.12)';
-        ctx.fillRect(x + 5, y + 5, width - 10, 3);
-        ctx.fillStyle = 'rgba(25,24,21,.18)';
-        ctx.fillRect(x + 5, y + 52, width - 10, 4);
-        bump.fillStyle = '#777';
-        bump.fillRect(x + 3, y + 3, width - 6, 58);
-        bump.fillStyle = '#333';
-        bump.fillRect(x, y, width, 4);
-        rough.fillStyle = '#b8b8b8';
-        rough.fillRect(x + 3, y + 3, width - 6, 58);
-        x += width;
-      }
-    }
-  } else if (kind === 'timber' || kind === 'thatch') {
-    for (let y = 0; y < SIZE; y += kind === 'timber' ? 70 : 20) {
-      const height = kind === 'timber' ? 66 : 16;
-      ctx.fillStyle = palette[Math.floor(random() * palette.length)];
-      ctx.fillRect(0, y + 2, SIZE, height);
-      bump.fillStyle = kind === 'timber' ? '#898989' : '#777';
-      bump.fillRect(0, y + 2, SIZE, height);
-      rough.fillStyle = kind === 'thatch' ? '#dedede' : '#b0b0b0';
-      rough.fillRect(0, y + 2, SIZE, height);
-      for (let line = 0; line < (kind === 'timber' ? 9 : 4); line += 1) {
-        const yy = y + 7 + line * (kind === 'timber' ? 7 : 4);
-        ctx.strokeStyle = kind === 'timber' ? 'rgba(42,27,18,.33)' : 'rgba(80,56,20,.4)';
-        ctx.lineWidth = line % 3 ? 1 : 2;
-        ctx.beginPath();
-        ctx.moveTo(0, yy);
-        ctx.bezierCurveTo(120, yy - 3, 300, yy + 3, SIZE, yy - 1);
-        ctx.stroke();
-      }
-      if (kind === 'timber') {
-        for (let x = 22; x < SIZE; x += 96) {
-          ctx.fillStyle = '#302c29';
-          ctx.beginPath();
-          ctx.arc(x, y + 34, 5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#dbb977';
-          ctx.beginPath();
-          ctx.arc(x - 1, y + 33, 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-  } else {
-    const pattern = patternForSkin[skin] ?? 'scales';
-    ctx.fillStyle = primary;
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    ctx.strokeStyle = accent;
-    ctx.fillStyle = accent;
-    ctx.lineWidth = 5;
-    if (pattern === 'stripes') {
-      for (let x = -SIZE; x < SIZE * 2; x += 48) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + SIZE, SIZE); ctx.stroke();
-      }
-    } else if (pattern === 'runes') {
-      for (let y = 18; y < SIZE; y += 64) for (let x = 18; x < SIZE; x += 64) {
-        ctx.beginPath(); ctx.moveTo(x - 10, y - 18); ctx.lineTo(x + 8, y - 3); ctx.lineTo(x - 7, y + 15); ctx.lineTo(x + 12, y + 18); ctx.stroke();
-      }
-    } else if (pattern === 'brickwork') {
-      for (let y = 0; y < SIZE; y += 64) {
-        ctx.strokeRect(0, y, SIZE, 64);
-        for (let x = y % 128 ? 0 : 48; x < SIZE; x += 96) ctx.strokeRect(x, y, 96, 64);
-      }
-    } else if (pattern === 'frost') {
-      for (let y = 32; y < SIZE; y += 80) for (let x = 32; x < SIZE; x += 80) {
-        ctx.beginPath(); ctx.moveTo(x, y - 23); ctx.lineTo(x, y + 23); ctx.moveTo(x - 20, y - 12); ctx.lineTo(x + 20, y + 12); ctx.moveTo(x - 20, y + 12); ctx.lineTo(x + 20, y - 12); ctx.stroke();
-      }
-    } else {
-      for (let y = 24; y < SIZE + 40; y += 52) for (let x = (y % 2) * 24; x < SIZE + 40; x += 48) {
-        ctx.beginPath();
-        if (pattern === 'chitin') {
-          ctx.moveTo(x, y + 22); ctx.lineTo(x + 22, y - 18); ctx.lineTo(x + 44, y + 22); ctx.closePath();
-        } else {
-          ctx.arc(x, y, 18, 0, Math.PI);
-        }
-        ctx.stroke();
-      }
-    }
-    bump.fillStyle = '#626262';
-    bump.fillRect(0, 0, SIZE, SIZE);
-    bump.strokeStyle = '#b0b0b0';
-    bump.lineWidth = 7;
-    bump.drawImage(colorCanvas, 0, 0);
-    rough.fillStyle = '#c0c0c0';
-    rough.fillRect(0, 0, SIZE, SIZE);
-  }
-
-  if (kind !== 'cloth') {
-    for (let i = 0; i < 1200; i += 1) {
-      const x = random() * SIZE;
-      const y = random() * SIZE;
-      ctx.fillStyle = random() > 0.5 ? 'rgba(255,255,255,.06)' : 'rgba(15,20,15,.08)';
-      ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
-    }
-  }
-  const texture = (image, colorSpace) => {
-    const result = new THREE.CanvasTexture(image);
-    result.colorSpace = colorSpace;
-    result.wrapS = result.wrapT = THREE.RepeatWrapping;
-    result.repeat.set(1, 1);
-    result.anisotropy = 8;
-    result.needsUpdate = true;
-    return result;
+  const createTexture = (image, colorSpace) => {
+    const texture = new THREE.CanvasTexture(image);
+    texture.colorSpace = colorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    return texture;
   };
   const set = {
-    map: texture(colorCanvas, THREE.SRGBColorSpace),
-    bumpMap: texture(bumpCanvas, THREE.NoColorSpace),
-    roughnessMap: texture(roughnessCanvas, THREE.NoColorSpace)
+    map: createTexture(colorCanvas, THREE.SRGBColorSpace),
+    bumpMap: createTexture(bumpCanvas, THREE.NoColorSpace),
+    roughnessMap: createTexture(roughnessCanvas, THREE.NoColorSpace)
   };
   Object.defineProperty(set, 'dispose', {
     enumerable: false,
