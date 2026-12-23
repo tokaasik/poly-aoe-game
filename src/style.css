@@ -145,6 +145,33 @@ button:focus-visible { outline: 2px solid #a9e8dc; outline-offset: 3px; }
 .relation { width: fit-content; padding: 5px 8px; border-radius: 999px; color: #b9c5c0; background: rgba(255,255,255,.08); font-size: 8px; text-transform: uppercase; }.relation-war { color: #ff9e91; background: rgba(196, 57, 51, .18); }.relation-peace { color: #8fe0bd; background: rgba(45, 153, 111, .16); }
 .military-power { color: #e8c879; font-size: 10px; }.diplomacy-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }.diplomacy-actions .hud-button { height: 31px; padding: 0 9px; font-size: 8px; }.hud-button:disabled { opacity: .4; cursor: not-allowed; }
 .tribute-field { display: flex; align-items: center; gap: 5px; color: #9eaaa5; font-size: 8px; }.tribute-field input { width: 58px; height: 30px; padding: 0 5px; font-size: 9px; }
+
+.loading-screen {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(145deg, #60a5fa, #38bdf8 58%, #22d3ee);
+  color: #f8fbff;
+  transition: opacity .45s ease, visibility .45s ease;
+}
+.loading-screen.loading-complete { opacity: 0; visibility: hidden; }
+.loading-card { width: min(390px, 100%); padding: 28px; border: 1px solid rgba(255,255,255,.42); border-radius: 20px; background: rgba(12, 42, 70, .78); box-shadow: 0 20px 60px rgba(12, 61, 108, .25); text-align: center; backdrop-filter: blur(12px); }
+.loading-kicker { color: #baf4e8; font-size: 9px; font-weight: 800; letter-spacing: .18em; }
+.loading-card h1 { margin: 9px 0; font: 650 25px Georgia, serif; }
+.loading-card p { min-height: 18px; margin: 0 0 18px; color: #e4f4ff; font-size: 11px; }
+.loading-track { height: 8px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.2); }
+.loading-track i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a7f3d0, #fef08a); transition: width .18s ease; }
+.loading-card > small { display: block; margin-top: 9px; color: #d4ebfa; font-size: 10px; font-variant-numeric: tabular-nums; }
+.loading-error .loading-kicker { color: #fecaca; }
+.loading-error .loading-track { display: none; }
+.loading-error .loading-card p { color: #fee2e2; }
+.resource-stars .resource-icon { color: #f4cf55; }
+.resource-materials .resource-icon { color: #80d8c3; }
+.cost-pills .cost-stars { color: #f4cf55; }
+.cost-pills .cost-materials { color: #80d8c3; }
 .peace-dialog { width: min(480px, 100%); padding: 30px; text-align: center; }.peace-emblem { display: block; margin: 0 auto 10px; color: #e8bd71; font-size: 34px; }.peace-dialog h2 { margin: 8px 0; font: 600 23px Georgia, serif; }.peace-dialog p { color: #adbab5; font-size: 11px; line-height: 1.6; }.peace-dialog p strong { color: #f2cf82; }.peace-actions { display: flex; justify-content: center; gap: 9px; margin-top: 20px; }.peace-actions .hud-button, .peace-actions .turn-button { min-height: 38px; height: auto; padding: 7px 12px; font-size: 9px; }
 
 @media (max-width: 760px) {
@@ -325,7 +352,7 @@ button:focus-visible { outline: 2px solid #a9e8dc; outline-offset: 3px; }
 .resource-value { color: #fff; font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .resource-name { color: #e8e3d4; font-size: 9px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; }
 .resource-meta small { color: #b6d8b3; font-size: 8px; font-variant-numeric: tabular-nums; }
-.resource-food .resource-icon { color: #f1c861; }.resource-wood .resource-icon { color: #b6d398; }.resource-gold .resource-icon { color: #f1c861; }.resource-stone .resource-icon { color: #c7d4df; }
+.resource-stars .resource-icon { color: #f4cf55; }.resource-materials .resource-icon { color: #80d8c3; }
 .top-population { min-width: 76px; gap: 6px; color: #d6e4ec; }
 .top-population strong { color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
 .top-population i { color: #90a0ae; font-style: normal; padding: 0 2px; }
@@ -421,7 +448,7 @@ button:focus-visible { outline: 2px solid #a9e8dc; outline-offset: 3px; }
 .action-copy strong { color: #f8f5ed; font-size: 10px; }
 .cost-pills { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 4px; }
 .cost-pills i { padding: 2px 5px; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; background: rgba(255,255,255,.06); color: #c2ccd1; font-size: 8px; font-style: normal; white-space: nowrap; }
-.cost-pills .cost-food { color: #f1d17c; }.cost-pills .cost-wood { color: #c2dfa4; }.cost-pills .cost-gold { color: #f1c65e; }.cost-pills .cost-stone { color: #c7d8e5; }
+.cost-pills .cost-stars { color: #f4cf55; }.cost-pills .cost-materials { color: #80d8c3; }
 .cost-pills .cost-hint { color: #b2bec5; }
 .action-info { cursor: default; }
 .empty-actions { color: #c1cbd0; font-size: 10px; }

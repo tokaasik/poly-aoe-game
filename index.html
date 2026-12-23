@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#38BDF8" />
+    <meta name="theme-color" content="#60A5FA" />
     <meta name="description" content="A bright, low-poly strategy game prototype." />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111827'/%3E%3Cpath d='M12 49V15h8l12 15 12-15h8v34h-9V29L32 40 21 29v20z' fill='%23e5b25d'/%3E%3C/svg%3E" />
@@ -12,6 +12,17 @@
   <body>
     <main id="game" aria-label="Kingdoms and Conquests strategy game">
       <div id="scene" aria-label="Isometric game world"></div>
+      <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+        <div class="loading-card">
+          <span class="loading-kicker">REALM GENERATION</span>
+          <h1>Preparing the wilds</h1>
+          <p id="loading-message">Loading models and terrain textures…</p>
+          <div class="loading-track" role="progressbar" aria-label="Loading game assets" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <i id="loading-progress-bar"></i>
+          </div>
+          <small id="loading-percent">0%</small>
+        </div>
+      </div>
       <div class="vignette" aria-hidden="true"></div>
       <header class="top-hud">
         <div class="top-summary">

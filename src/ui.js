@@ -4,10 +4,8 @@ import { getTribe, tribes } from './tribes.js';
 import { createAudio } from './audio.js';
 
 const resourceMeta = [
-  ['food', '<path d="M12 21V9m0 4C7 13 5 9 5 5c4 0 7 2 7 7Zm0 2c0-5 3-8 7-8 0 4-1 8-7 8Z"/>', 'Food'],
-  ['wood', '<path d="M5 5h14v5H5zM5 14h14v5H5zM8 5v5m8-5v5M8 14v5m8-5v5"/>', 'Wood'],
-  ['gold', '<circle cx="12" cy="12" r="8"/><path d="M14.8 9.2c-.7-.7-1.7-1-2.8-1-1.5 0-2.5.7-2.5 1.8 0 2.8 5.2 1.1 5.2 4 0 1.1-1 1.9-2.6 1.9-1.2 0-2.3-.4-3.1-1.2M12 6.5v11"/>', 'Gold'],
-  ['stone', '<path d="m4 8 4-3h8l4 3-4 3H8L4 8Zm0 7 4-3h8l4 3-4 4H8l-4-4Z"/>', 'Stone']
+  ['stars', '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>', 'Stars'],
+  ['materials', '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>', 'Materials']
 ];
 
 const actionIcons = { farm: '♧', lumber: '⚒', mine: '◆', watchtower: '♜', villager: '♙', warrior: '⚔', archer: '➶', crossbowman: '⌁', knight: '♞', trebuchet: '◈', unique: '✦', advance: '↗', move: '⇢', attack: '⚔' };
@@ -28,7 +26,7 @@ function escapeHtml(value) {
 }
 
 function formatCost(cost = {}) {
-  return Object.entries(cost).map(([key, value]) => `${value} ${key}`).join(' · ');
+  return Object.entries(cost).map(([key, value]) => `${value} ${key[0].toUpperCase()}${key.slice(1)}`).join(' · ');
 }
 
 export function createUI(state, world) {
@@ -48,34 +46,31 @@ export function createUI(state, world) {
   let drawerRevealed = false;
 
   function getIncome() {
-    const income = { food: 0, wood: 0, gold: 0, stone: 0 };
+    const income = { stars: 0, materials: 0 };
     const researched = state.researched;
     const uniqueYield = state.tribeTechEffect({ team: 'blue' }, 'yield');
     state.grid.flat().forEach((tile) => {
       if (tile.building?.team !== 'blue') return;
       const type = tile.building.type;
-      if (type === 'farm') income.food += 2 + Number(researched.has('horse-collar')) + 2 * Number(researched.has('heavy-plow')) + 2 * Number(researched.has('crop-rotation'));
-      if (type === 'lumber') income.wood += 2 + Number(researched.has('double-bit-axe'));
+      if (type === 'farm') income.materials += 2 + Number(researched.has('horse-collar')) + 2 * Number(researched.has('heavy-plow')) + 2 * Number(researched.has('crop-rotation'));
+      if (type === 'lumber') income.materials += 2 + Number(researched.has('double-bit-axe'));
       if (type === 'mine') {
-        income.gold += 1 + Number(researched.has('gold-mining'));
-        income.stone += 1 + Number(researched.has('stone-mining'));
+        income.stars += 1 + Number(researched.has('gold-mining'));
+        income.materials += 1 + Number(researched.has('stone-mining'));
       }
       if (type === 'town') {
-        income.food += 1;
-        if (researched.has('guilds')) income.gold += 2;
-        if (researched.has('fortified-walls')) income.stone += 1;
+        income.stars += 1;
+        if (researched.has('guilds')) income.stars += 2;
+        if (researched.has('fortified-walls')) income.materials += 1;
       }
       if (researched.has('architecture')) {
-        if (type === 'farm') income.food += 1;
-        if (type === 'lumber') income.wood += 1;
-        if (type === 'mine') { income.gold += 1; income.stone += 1; }
-        if (type === 'watchtower') income.gold += 1;
+        if (['farm', 'lumber', 'mine', 'watchtower'].includes(type)) income.materials += 1;
+        if (type === 'mine' || type === 'watchtower') income.stars += 1;
       }
       if (type === 'town') {
-        income.food += uniqueYield.food ?? 0;
-        income.gold += uniqueYield.gold ?? 0;
+        income.stars += uniqueYield.stars ?? 0;
       }
-      if (type === 'lumber') income.wood += uniqueYield.wood ?? 0;
+      if (type === 'lumber') income.materials += uniqueYield.materials ?? 0;
     });
     if (researched.has('wheelbarrow')) Object.keys(income).forEach((key) => { if (income[key]) income[key] += 1; });
     return income;
@@ -166,7 +161,7 @@ export function createUI(state, world) {
       showToast(state.status);
     }));
     modal.querySelector('[data-advance-age]')?.addEventListener('click', () => {
-      if (!canAdvanceAge(state)) return showToast('Research two technologies in this age, then gather 40 food and 30 gold.');
+      if (!canAdvanceAge(state)) return showToast('Research two technologies in this age, then gather 60 Stars.');
       state.performAction('advance');
       showToast(state.status);
     });
@@ -232,7 +227,7 @@ export function createUI(state, world) {
           return `<article class="diplomacy-card"><div class="diplomacy-tribe"><i style="--swatch:${tribe.primary}"></i><div><strong>${escapeHtml(tribe.name)}</strong><small>${escapeHtml(tribe.uniqueUnit)} · opinion ${relation.opinion}</small></div></div>
             <span class="relation relation-${relation.status}">${relation.status}</span>            <span class="military-power">${uiIcon('swords')} ${power}</span>
             <div class="diplomacy-actions">${atWar
-              ? `<label class="tribute-field">Gold tribute <input type="number" min="0" max="50" step="5" value="0" data-tribute="${rival.id}"></label><button class="hud-button" data-offer-peace="${rival.id}">Offer Peace</button>`
+              ? `<label class="tribute-field">Star tribute <input type="number" min="0" max="50" step="5" value="0" data-tribute="${rival.id}"></label><button class="hud-button" data-offer-peace="${rival.id}">Offer Peace</button>`
               : `<button class="hud-button" data-declare-war="${rival.id}" ${treatyActive ? 'disabled title="Peace treaty is active"' : ''}>Declare War</button>`}
             </div></article>`;
         }).join('')}</div>
@@ -255,7 +250,7 @@ export function createUI(state, world) {
     const tribe = getTribe(state.getFaction(offer.team).tribeId);
     peaceModal.innerHTML = `<div class="modal-backdrop"></div><section class="peace-dialog" role="dialog" aria-modal="true" aria-labelledby="peace-title">
       <span class="peace-emblem">${uiIcon('peace')}</span><span class="eyebrow">A MESSENGER HAS ARRIVED</span><h2 id="peace-title">${escapeHtml(tribe.name)} proposes peace</h2>
-      <p>Their envoys offer <strong>${offer.tribute} gold</strong> for a treaty lasting at least five turns.</p>
+      <p>Their envoys offer <strong>${offer.tribute} Stars</strong> for a treaty lasting at least five turns.</p>
       <div class="peace-actions"><button class="hud-button" data-reject-peace>Reject and continue the war</button><button class="turn-button" data-accept-peace>Accept treaty</button></div>
     </section>`;
     peaceModal.classList.remove('hidden');
