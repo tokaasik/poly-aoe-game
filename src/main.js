@@ -19,7 +19,7 @@ async function startGame() {
       progressBar.style.width = `${percent}%`;
       progressTrack.setAttribute('aria-valuenow', String(percent));
       progressLabel.textContent = `${percent}%`;
-      loadingMessage.textContent = `Loading models and terrain textures… ${loaded} of ${total}`;
+      loadingMessage.textContent = `Loading models… ${loaded} of ${total}`;
     });
     const world = new GameWorld(container, state, assets);
     createUI(state, world);
